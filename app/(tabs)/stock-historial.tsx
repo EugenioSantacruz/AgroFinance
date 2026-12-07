@@ -272,7 +272,7 @@ export default function StockHistorialScreen() {
           </View>
         </View>
 
-        {isLoading || isRefetching ? (
+        {isLoading ? (
           <SkeletonList rows={4} />
         ) : movimientosFiltrados.length === 0 ? (
           <View

@@ -21,7 +21,6 @@ import {
   Scale,
   Trash2,
 } from 'lucide-react-native';
-import { DesktopSidebar } from '../src/components/navigation/DesktopSidebar';
 import { RADIUS, SPACING } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
 import { useBreakpoint } from '../src/hooks/useBreakpoint';
@@ -44,7 +43,7 @@ export default function StockProductoScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ productoId?: string }>();
   const { theme } = useTheme();
-  const { isDesktop, contentMaxWidth } = useBreakpoint();
+  const { contentMaxWidth } = useBreakpoint();
   const { data } = useStockDashboard();
   const crearMutation = useCrearProductoStock();
   const editarMutation = useEditarProductoStock();
@@ -196,16 +195,7 @@ export default function StockProductoScreen() {
   const isPending = crearMutation.isPending || editarMutation.isPending;
 
   return (
-    <View
-      style={[
-        styles.shell,
-        {
-          flexDirection: isDesktop ? 'row' : 'column',
-          backgroundColor: theme.background,
-        },
-      ]}
-    >
-      {isDesktop ? <DesktopSidebar /> : null}
+    <View style={[styles.shell, { backgroundColor: theme.background }]}>
       <View style={styles.mainArea}>
         <View
           style={[

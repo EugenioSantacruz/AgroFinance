@@ -22,7 +22,6 @@ import {
   Search,
   Trash2,
 } from 'lucide-react-native';
-import { DesktopSidebar } from '../src/components/navigation/DesktopSidebar';
 import { RADIUS, SPACING } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
 import { useBreakpoint } from '../src/hooks/useBreakpoint';
@@ -932,16 +931,7 @@ export default function StockMovimientoScreen() {
   };
 
   return (
-    <View
-      style={[
-        styles.shell,
-        {
-          flexDirection: isDesktop ? 'row' : 'column',
-          backgroundColor: theme.background,
-        },
-      ]}
-    >
-      {isDesktop ? <DesktopSidebar /> : null}
+    <View style={[styles.shell, { backgroundColor: theme.background }]}>
       <View style={styles.mainArea}>{renderContent()}</View>
     </View>
   );

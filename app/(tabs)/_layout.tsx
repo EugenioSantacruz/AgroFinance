@@ -13,7 +13,6 @@ import {
 import { APP_CONFIG } from '../../src/constants/config';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
-import { DesktopSidebar } from '../../src/components/navigation/DesktopSidebar';
 
 export default function TabsLayout() {
   const { theme } = useTheme();
@@ -23,12 +22,8 @@ export default function TabsLayout() {
   const stockOnly = APP_CONFIG.STOCK_ONLY_MODE;
 
   return (
-    <View style={{ flex: 1, flexDirection: isDesktop ? 'row' : 'column' }}>
-      {/* Sidebar persistente en Desktop */}
-      {isDesktop ? <DesktopSidebar /> : null}
-
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Tabs
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <Tabs
           screenOptions={{
             headerShown: false,
             tabBarActiveTintColor: theme.primary,
@@ -144,7 +139,6 @@ export default function TabsLayout() {
             <Plus size={26} color="#FFFFFF" />
           </Pressable>
         )}
-      </View>
     </View>
   );
 }

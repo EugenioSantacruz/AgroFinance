@@ -451,7 +451,7 @@ export default function StockDashboardScreen() {
         </View>
 
         {/* 4. INVENTARIO ACTUAL */}
-        {isLoading || isRefetching ? (
+        {isLoading ? (
           <View style={styles.productsGrid}>
             {[1, 2, 3].map((k) => (
               <View
