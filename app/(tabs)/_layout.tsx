@@ -69,6 +69,20 @@ export default function TabsLayout() {
             }}
           />
           <Tabs.Screen
+            name="stock-movimiento"
+            options={{
+              title: 'Registrar',
+              href: null,
+            }}
+          />
+          <Tabs.Screen
+            name="stock-producto"
+            options={{
+              title: 'Nuevo Producto',
+              href: null,
+            }}
+          />
+          <Tabs.Screen
             name="index"
             options={{
               title: 'Patrimonio',
@@ -120,7 +134,7 @@ export default function TabsLayout() {
             onPress={() =>
               router.push(
                 (stockOnly
-                  ? '/(modals)/stock-movimiento'
+                  ? '/(tabs)/stock-movimiento'
                   : '/(modals)/registrar') as never
               )
             }

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   anularMovimientoStock,
   crearProductoStock,
+  editarProductoStock,
   fetchStockDashboard,
   registrarMovimientoStock,
   registrarMovimientosStockLote,
@@ -9,6 +10,7 @@ import {
 import {
   AnularMovimientoStockInput,
   CrearProductoStockInput,
+  EditarProductoStockInput,
   RegistrarMovimientoStockInput,
   RegistrarMovimientosStockLoteInput,
 } from '../types/stock';
@@ -59,6 +61,17 @@ export function useAnularMovimientoStock() {
   return useMutation({
     mutationFn: (input: AnularMovimientoStockInput) =>
       anularMovimientoStock(input),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: STOCK_QUERY_KEY });
+    },
+  });
+}
+
+export function useEditarProductoStock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: EditarProductoStockInput) =>
+      editarProductoStock(input),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: STOCK_QUERY_KEY });
     },

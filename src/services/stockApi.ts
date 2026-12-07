@@ -4,6 +4,7 @@ import { GasResponse } from '../types/api';
 import {
   AnularMovimientoStockInput,
   CrearProductoStockInput,
+  EditarProductoStockInput,
   MovimientoStock,
   ProductoStock,
   RegistrarMovimientoStockInput,
@@ -526,4 +527,61 @@ export async function registrarMovimientosStockLote(
   });
 
   return nuevosMovs;
+}
+
+export async function editarProductoStock(
+  input: EditarProductoStockInput
+): Promise<ProductoStock> {
+  const gasUrl = APP_CONFIG.GAS_URL.trim();
+  if (gasUrl) {
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'editarProductoStock', payload: input }),
+    });
+    return parseGasResponse<ProductoStock>(res);
+  }
+
+  const store = await getLocalStockStore();
+  const prod = store.productos.find((p) => p.id === input.productoId);
+  if (!prod) throw new Error('Producto no encontrado.');
+
+  const nombre =
+    input.nombre !== undefined ? input.nombre.trim() : prod.nombre;
+  if (!nombre) throw new Error('El nombre del producto es obligatorio.');
+
+  let stockActual = prod.stockActual;
+  if (input.stockActual !== undefined) {
+    const unidad =
+      input.unidadAjuste || (prod.tipoMedida === 'PESO' ? 'kg' : 'unidad');
+    stockActual = convertToBaseUnit(
+      Number(input.stockActual) || 0,
+      unidad,
+      prod.tipoMedida
+    );
+  }
+
+  const actualizado: ProductoStock = {
+    ...prod,
+    nombre,
+    categoria:
+      input.categoria !== undefined
+        ? input.categoria.trim() || 'General'
+        : prod.categoria,
+    stockActual,
+    stockMinimo:
+      input.stockMinimo !== undefined
+        ? Number(input.stockMinimo) || 0
+        : prod.stockMinimo,
+    activo: input.activo === false ? false : true,
+  };
+
+  await saveLocalStockStore({
+    ...store,
+    productos: store.productos.map((p) =>
+      p.id === prod.id ? actualizado : p
+    ),
+  });
+
+  return actualizado;
 }

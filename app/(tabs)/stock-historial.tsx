@@ -33,8 +33,20 @@ import {
   formatMovementQuantity,
   formatStockQuantity,
 } from '../../src/utils/stock';
+import { getTodayDDMMYYYY } from '../../src/utils/dates';
 
 type FiltroTipo = 'TODOS' | 'ENTRADA' | 'SALIDA';
+type FiltroFecha = 'HOY' | '7D' | 'TODOS';
+
+function parseDDMMYYYYToTime(str: string): number | null {
+  const parts = str.split('-');
+  if (parts.length !== 3) return null;
+  const d = Number(parts[0]);
+  const m = Number(parts[1]);
+  const y = Number(parts[2]);
+  if (!d || !m || !y) return null;
+  return new Date(y, m - 1, d).getTime();
+}
 
 export default function StockHistorialScreen() {
   const router = useRouter();
@@ -44,6 +56,7 @@ export default function StockHistorialScreen() {
   const anularMutation = useAnularMovimientoStock();
 
   const [tipoFiltro, setTipoFiltro] = useState<FiltroTipo>('TODOS');
+  const [fechaFiltro, setFechaFiltro] = useState<FiltroFecha>('TODOS');
   const [busqueda, setBusqueda] = useState('');
 
   const productosMap = useMemo(() => {
@@ -54,15 +67,29 @@ export default function StockHistorialScreen() {
 
   const movimientosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
+    const hoyStr = getTodayDDMMYYYY();
+    const now = new Date();
+    const hoyStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate()
+    ).getTime();
+    const hace7Dias = hoyStart - 6 * 24 * 60 * 60 * 1000;
+
     return (data?.movimientos || []).filter((m) => {
       if (tipoFiltro !== 'TODOS' && m.tipo !== tipoFiltro) return false;
+      if (fechaFiltro === 'HOY' && m.fecha !== hoyStr) return false;
+      if (fechaFiltro === '7D') {
+        const t = parseDDMMYYYYToTime(m.fecha);
+        if (t === null || t < hace7Dias) return false;
+      }
       if (!q) return true;
       return (
         m.productoNombre.toLowerCase().includes(q) ||
         (m.nota || '').toLowerCase().includes(q)
       );
     });
-  }, [data?.movimientos, tipoFiltro, busqueda]);
+  }, [data?.movimientos, tipoFiltro, fechaFiltro, busqueda]);
 
   const confirmarAnulacion = (mov: MovimientoStock) => {
     const ejecutar = () => {
@@ -121,7 +148,7 @@ export default function StockHistorialScreen() {
           <SyncStatus isSyncing={isRefetching} />
           {isDesktop && (
             <TouchableOpacity
-              onPress={() => router.push('/(modals)/stock-movimiento' as never)}
+              onPress={() => router.push('/(tabs)/stock-movimiento' as never)}
               style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
             >
               <Plus size={16} color="#FFFFFF" />
@@ -162,44 +189,86 @@ export default function StockHistorialScreen() {
             />
           </View>
 
-          <View style={styles.chipsRow}>
-            {(
-              [
-                { id: 'TODOS', label: 'Todos' },
-                { id: 'ENTRADA', label: 'Entradas (+)' },
-                { id: 'SALIDA', label: 'Salidas (-)' },
-              ] as { id: FiltroTipo; label: string }[]
-            ).map((c) => {
-              const active = tipoFiltro === c.id;
-              const activeColor =
-                c.id === 'ENTRADA'
-                  ? theme.success
-                  : c.id === 'SALIDA'
-                  ? theme.danger
-                  : theme.primary;
-              return (
-                <TouchableOpacity
-                  key={c.id}
-                  onPress={() => setTipoFiltro(c.id)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? activeColor : theme.surface,
-                      borderColor: active ? activeColor : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
+          <View style={styles.filtersRowWrap}>
+            <View style={styles.chipsRow}>
+              {(
+                [
+                  { id: 'TODOS', label: 'Todos' },
+                  { id: 'ENTRADA', label: 'Entradas (+)' },
+                  { id: 'SALIDA', label: 'Salidas (-)' },
+                ] as { id: FiltroTipo; label: string }[]
+              ).map((c) => {
+                const active = tipoFiltro === c.id;
+                const activeColor =
+                  c.id === 'ENTRADA'
+                    ? theme.success
+                    : c.id === 'SALIDA'
+                    ? theme.danger
+                    : theme.primary;
+                return (
+                  <TouchableOpacity
+                    key={c.id}
+                    onPress={() => setTipoFiltro(c.id)}
                     style={[
-                      styles.chipText,
-                      { color: active ? '#FFFFFF' : theme.textSecondary },
+                      styles.chip,
+                      {
+                        backgroundColor: active ? activeColor : theme.surface,
+                        borderColor: active ? activeColor : theme.border,
+                      },
                     ]}
                   >
-                    {c.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: active ? '#FFFFFF' : theme.textSecondary },
+                      ]}
+                    >
+                      {c.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={styles.chipsRow}>
+              {(
+                [
+                  { id: 'HOY', label: 'Hoy' },
+                  { id: '7D', label: '7 días' },
+                  { id: 'TODOS', label: 'Todo el historial' },
+                ] as { id: FiltroFecha; label: string }[]
+              ).map((f) => {
+                const active = fechaFiltro === f.id;
+                return (
+                  <TouchableOpacity
+                    key={f.id}
+                    onPress={() => setFechaFiltro(f.id)}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: active
+                          ? theme.primarySoft
+                          : theme.surface,
+                        borderColor: active ? theme.primary : theme.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.chipText,
+                        {
+                          color: active
+                            ? theme.primary
+                            : theme.textSecondary,
+                        },
+                      ]}
+                    >
+                      {f.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
         </View>
 
@@ -365,7 +434,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   searchInput: { flex: 1, fontSize: 14, padding: 0 },
-  chipsRow: { flexDirection: 'row', gap: 8 },
+  filtersRowWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  chipsRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 7,

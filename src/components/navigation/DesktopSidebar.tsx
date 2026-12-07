@@ -7,6 +7,8 @@ import {
 } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   CalendarClock,
   Eye,
   EyeOff,
@@ -117,7 +119,14 @@ export const DesktopSidebar: React.FC = () => {
         pathname === '/' ||
         pathname === '/(tabs)' ||
         pathname === '/(tabs)/stock' ||
-        pathname === '/stock'
+        pathname === '/stock' ||
+        pathname.includes('stock-producto')
+      );
+    }
+    if (item.name === 'stock-historial') {
+      return (
+        pathname.includes('stock-historial') ||
+        pathname.includes('stock-movimiento')
       );
     }
     return pathname.includes(item.name);
@@ -177,32 +186,53 @@ export const DesktopSidebar: React.FC = () => {
 
       {/* Botón Principal */}
       <View style={styles.actionContainer}>
-        <TouchableOpacity
-          onPress={() =>
-            router.push(
-              (stockOnly
-                ? '/(modals)/stock-movimiento'
-                : '/(modals)/registrar') as never
-            )
-          }
-          activeOpacity={0.85}
-          style={[
-            styles.registerBtn,
-            {
-              backgroundColor: theme.primary,
-              shadowColor: theme.primary,
-            },
-          ]}
-          accessibilityRole="button"
-          accessibilityLabel={
-            stockOnly ? 'Registrar entrada o salida' : 'Registrar nuevo movimiento'
-          }
-        >
-          <Plus size={18} color="#FFFFFF" strokeWidth={2.8} />
-          <Text style={styles.registerBtnText}>
-            {stockOnly ? 'Entrada / Salida' : 'Registrar Movimiento'}
-          </Text>
-        </TouchableOpacity>
+        {stockOnly ? (
+          <View style={styles.stockQuickSplit}>
+            <TouchableOpacity
+              onPress={() =>
+                router.push('/(tabs)/stock-movimiento?tipo=ENTRADA' as never)
+              }
+              activeOpacity={0.85}
+              style={[
+                styles.stockSplitBtn,
+                { backgroundColor: theme.success },
+              ]}
+            >
+              <ArrowDownLeft size={16} color="#FFFFFF" strokeWidth={2.5} />
+              <Text style={styles.stockSplitText}>Entrada</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() =>
+                router.push('/(tabs)/stock-movimiento?tipo=SALIDA' as never)
+              }
+              activeOpacity={0.85}
+              style={[
+                styles.stockSplitBtn,
+                { backgroundColor: theme.danger },
+              ]}
+            >
+              <ArrowUpRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+              <Text style={styles.stockSplitText}>Salida</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <TouchableOpacity
+            onPress={() => router.push('/(modals)/registrar' as never)}
+            activeOpacity={0.85}
+            style={[
+              styles.registerBtn,
+              {
+                backgroundColor: theme.primary,
+                shadowColor: theme.primary,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Registrar nuevo movimiento"
+          >
+            <Plus size={18} color="#FFFFFF" strokeWidth={2.8} />
+            <Text style={styles.registerBtnText}>Registrar Movimiento</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Navegación Principal */}
@@ -271,7 +301,7 @@ export const DesktopSidebar: React.FC = () => {
         {stockOnly ? (
           <View style={{ gap: 6 }}>
             <TouchableOpacity
-              onPress={() => router.push('/(modals)/stock-producto' as never)}
+              onPress={() => router.push('/(tabs)/stock-producto' as never)}
               style={[
                 styles.smallQuickBtn,
                 { backgroundColor: theme.surfaceMuted },
@@ -497,6 +527,24 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     letterSpacing: 0.2,
+  },
+  stockQuickSplit: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  stockSplitBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  stockSplitText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
   },
   navSection: {
     paddingHorizontal: 12,

@@ -481,5 +481,57 @@ function registrarMovimientosStockLoteAtomico(payload) {
   return resultados;
 }
 
+function editarProductoStockAtomico(payload) {
+  const productoId = String(payload.productoId || '').trim();
+  if (!productoId) throw new Error('ID de producto requerido.');
+
+  const sheetProd = getOrCreateStockSheet(SHEET_NAMES.STOCK_PRODUCTOS, SCHEMA.STOCK_PRODUCTOS);
+  const rows = sheetProd.getDataRange().getValues();
+  let rowIndex = -1;
+  let rowData = null;
+
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === productoId) {
+      rowIndex = i + 1;
+      rowData = rows[i];
+      break;
+    }
+  }
+
+  if (!rowData) throw new Error('Producto no encontrado: ' + productoId);
+
+  const nombre = payload.nombre !== undefined ? String(payload.nombre).trim() : String(rowData[1]);
+  if (!nombre) throw new Error('El nombre del producto es obligatorio.');
+
+  const categoria = payload.categoria !== undefined ? (String(payload.categoria).trim() || 'General') : String(rowData[2] || 'General');
+  const tipoMedida = String(rowData[3] || 'UNIDAD') === 'PESO' ? 'PESO' : 'UNIDAD';
+  const stockMinimo = payload.stockMinimo !== undefined ? (Number(payload.stockMinimo) || 0) : (Number(rowData[5]) || 0);
+
+  let stockActual = Number(rowData[4]) || 0;
+  if (payload.stockActual !== undefined && payload.stockActual !== null) {
+    const unidadAjuste = payload.unidadAjuste || (tipoMedida === 'PESO' ? 'kg' : 'unidad');
+    stockActual = convertirCantidadStockBase(Number(payload.stockActual) || 0, unidadAjuste, tipoMedida);
+  }
+
+  const activo = payload.activo === false ? 'FALSE' : 'TRUE';
+
+  sheetProd.getRange(rowIndex, 2).setValue(nombre);
+  sheetProd.getRange(rowIndex, 3).setValue(categoria);
+  sheetProd.getRange(rowIndex, 5).setValue(stockActual);
+  sheetProd.getRange(rowIndex, 6).setValue(stockMinimo);
+  sheetProd.getRange(rowIndex, 15).setValue(activo);
+
+  return {
+    id: productoId,
+    nombre: nombre,
+    categoria: categoria,
+    tipoMedida: tipoMedida,
+    stockActual: stockActual,
+    stockMinimo: stockMinimo,
+    activo: activo === 'TRUE'
+  };
+}
+
+
 
 

@@ -92,3 +92,13 @@ export interface RegistrarMovimientosStockLoteInput {
 export interface AnularMovimientoStockInput {
   movimientoId: string;
 }
+
+export interface EditarProductoStockInput {
+  productoId: string;
+  nombre?: string;
+  categoria?: string;
+  stockActual?: number;
+  unidadAjuste?: UnidadStock;
+  stockMinimo?: number;
+  activo?: boolean;
+}

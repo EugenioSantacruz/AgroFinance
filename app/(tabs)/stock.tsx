@@ -13,10 +13,12 @@ import { useRouter } from 'expo-router';
 import {
   AlertTriangle,
   ArrowDownLeft,
+  ArrowUpDown,
   ArrowUpRight,
   CheckCircle2,
   Package,
   PackagePlus,
+  Pencil,
   Scale,
   Search,
 } from 'lucide-react-native';
@@ -33,6 +35,7 @@ import {
 } from '../../src/utils/stock';
 
 type FiltroStock = 'TODOS' | 'PESO' | 'UNIDAD' | 'BAJO';
+type OrdenStock = 'PRIORIDAD' | 'AZ';
 
 export default function StockDashboardScreen() {
   const router = useRouter();
@@ -42,13 +45,14 @@ export default function StockDashboardScreen() {
 
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState<FiltroStock>('TODOS');
+  const [orden, setOrden] = useState<OrdenStock>('PRIORIDAD');
 
   const productos = data?.productos || [];
   const resumen = data?.resumen;
 
   const productosFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return productos.filter((p) => {
+    const list = productos.filter((p) => {
       if (filtro === 'PESO' && p.tipoMedida !== 'PESO') return false;
       if (filtro === 'UNIDAD' && p.tipoMedida !== 'UNIDAD') return false;
       if (filtro === 'BAJO' && !isStockBajo(p)) return false;
@@ -58,7 +62,17 @@ export default function StockDashboardScreen() {
         (p.categoria || '').toLowerCase().includes(q)
       );
     });
-  }, [productos, busqueda, filtro]);
+
+    return list.sort((a, b) => {
+      if (orden === 'PRIORIDAD') {
+        const rank = (p: ProductoStock) =>
+          p.stockActual <= 0 ? 0 : isStockBajo(p) ? 1 : 2;
+        const diff = rank(a) - rank(b);
+        if (diff !== 0) return diff;
+      }
+      return a.nombre.localeCompare(b.nombre, 'es');
+    });
+  }, [productos, busqueda, filtro, orden]);
 
   const abrirMovimiento = (
     productoId?: string,
@@ -67,7 +81,7 @@ export default function StockDashboardScreen() {
     const params = new URLSearchParams();
     if (productoId) params.set('productoId', productoId);
     params.set('tipo', tipo);
-    router.push(`/(modals)/stock-movimiento?${params.toString()}` as never);
+    router.push(`/(tabs)/stock-movimiento?${params.toString()}` as never);
   };
 
   const stockBajoCount = resumen?.productosStockBajo ?? 0;
@@ -334,7 +348,7 @@ export default function StockDashboardScreen() {
           </View>
 
           <TouchableOpacity
-            onPress={() => router.push('/(modals)/stock-producto' as never)}
+            onPress={() => router.push('/(tabs)/stock-producto' as never)}
             activeOpacity={0.85}
             style={[
               styles.addProductCta,
@@ -368,50 +382,72 @@ export default function StockDashboardScreen() {
             />
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipsRow}
-          >
-            {(
-              [
-                { id: 'TODOS', label: 'Todos' },
-                { id: 'PESO', label: 'Por Peso (kg / g)' },
-                { id: 'UNIDAD', label: 'Por Unidad' },
-                {
-                  id: 'BAJO',
-                  label:
-                    stockBajoCount > 0
-                      ? `Stock Bajo (${stockBajoCount})`
-                      : 'Stock Bajo',
-                },
-              ] as { id: FiltroStock; label: string }[]
-            ).map((chip) => {
-              const active = filtro === chip.id;
-              return (
-                <TouchableOpacity
-                  key={chip.id}
-                  onPress={() => setFiltro(chip.id)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? theme.primary : theme.surface,
-                      borderColor: active ? theme.primary : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
+          <View style={styles.filterChipsWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipsRow}
+            >
+              {(
+                [
+                  { id: 'TODOS', label: 'Todos' },
+                  { id: 'PESO', label: 'Por Peso (kg / g)' },
+                  { id: 'UNIDAD', label: 'Por Unidad' },
+                  {
+                    id: 'BAJO',
+                    label:
+                      stockBajoCount > 0
+                        ? `Stock Bajo (${stockBajoCount})`
+                        : 'Stock Bajo',
+                  },
+                ] as { id: FiltroStock; label: string }[]
+              ).map((chip) => {
+                const active = filtro === chip.id;
+                return (
+                  <TouchableOpacity
+                    key={chip.id}
+                    onPress={() => setFiltro(chip.id)}
                     style={[
-                      styles.chipText,
-                      { color: active ? '#FFFFFF' : theme.textSecondary },
+                      styles.chip,
+                      {
+                        backgroundColor: active ? theme.primary : theme.surface,
+                        borderColor: active ? theme.primary : theme.border,
+                      },
                     ]}
                   >
-                    {chip.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+                    <Text
+                      style={[
+                        styles.chipText,
+                        { color: active ? '#FFFFFF' : theme.textSecondary },
+                      ]}
+                    >
+                      {chip.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            <TouchableOpacity
+              onPress={() =>
+                setOrden((o) => (o === 'PRIORIDAD' ? 'AZ' : 'PRIORIDAD'))
+              }
+              style={[
+                styles.sortBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <ArrowUpDown size={13} color={theme.textSecondary} />
+              <Text
+                style={[styles.sortBtnText, { color: theme.textSecondary }]}
+              >
+                {orden === 'PRIORIDAD' ? 'Urgentes primero' : 'Orden A–Z'}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* 4. INVENTARIO ACTUAL */}
@@ -458,7 +494,7 @@ export default function StockDashboardScreen() {
               salidas.
             </Text>
             <TouchableOpacity
-              onPress={() => router.push('/(modals)/stock-producto' as never)}
+              onPress={() => router.push('/(tabs)/stock-producto' as never)}
               style={[styles.emptyBtn, { backgroundColor: theme.primary }]}
             >
               <PackagePlus size={16} color="#FFFFFF" />
@@ -518,25 +554,42 @@ export default function StockDashboardScreen() {
                       </Text>
                     </View>
 
-                    <View
-                      style={[
-                        styles.measureBadge,
-                        { backgroundColor: theme.surfaceMuted },
-                      ]}
-                    >
-                      {prod.tipoMedida === 'PESO' ? (
-                        <Scale size={12} color={theme.textSecondary} />
-                      ) : (
-                        <Package size={12} color={theme.textSecondary} />
-                      )}
-                      <Text
+                    <View style={styles.cardHeaderRight}>
+                      <View
                         style={[
-                          styles.measureBadgeText,
-                          { color: theme.textSecondary },
+                          styles.measureBadge,
+                          { backgroundColor: theme.surfaceMuted },
                         ]}
                       >
-                        {prod.tipoMedida === 'PESO' ? 'kg / g' : 'Unidad'}
-                      </Text>
+                        {prod.tipoMedida === 'PESO' ? (
+                          <Scale size={12} color={theme.textSecondary} />
+                        ) : (
+                          <Package size={12} color={theme.textSecondary} />
+                        )}
+                        <Text
+                          style={[
+                            styles.measureBadgeText,
+                            { color: theme.textSecondary },
+                          ]}
+                        >
+                          {prod.tipoMedida === 'PESO' ? 'kg / g' : 'Unidad'}
+                        </Text>
+                      </View>
+
+                      <TouchableOpacity
+                        onPress={() =>
+                          router.push(
+                            `/(tabs)/stock-producto?productoId=${prod.id}` as never
+                          )
+                        }
+                        style={[
+                          styles.editIconBtn,
+                          { backgroundColor: theme.surfaceMuted },
+                        ]}
+                        accessibilityLabel={`Editar ${prod.nombre}`}
+                      >
+                        <Pencil size={13} color={theme.textSecondary} />
+                      </TouchableOpacity>
                     </View>
                   </View>
 
@@ -546,6 +599,12 @@ export default function StockDashboardScreen() {
                         style={[styles.stockCaption, { color: theme.textMuted }]}
                       >
                         DISPONIBLE AHORA
+                        {prod.stockMinimo > 0
+                          ? ` · Mín: ${formatStockQuantity(
+                              prod.stockMinimo,
+                              prod.tipoMedida
+                            )}`
+                          : ''}
                       </Text>
                       <Text
                         style={[
@@ -858,6 +917,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chipText: { fontSize: 12, fontWeight: '700' },
+  filterChipsWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  sortBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  sortBtnText: { fontSize: 12, fontWeight: '700' },
+  cardHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  editIconBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   centerState: { paddingVertical: 60, alignItems: 'center', gap: 10 },
   stateText: { fontSize: 13, fontWeight: '600' },
   emptyCard: {
