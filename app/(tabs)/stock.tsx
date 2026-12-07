@@ -96,7 +96,9 @@ export default function StockDashboardScreen() {
               </Text>
               <Text style={[styles.topSubtitle, { color: theme.textMuted }]}>
                 {productos.length}{' '}
-                {productos.length === 1 ? 'producto' : 'productos'} activos
+                {productos.length === 1
+                  ? 'producto activo'
+                  : 'productos activos'}
               </Text>
             </View>
           </View>
@@ -104,24 +106,6 @@ export default function StockDashboardScreen() {
 
         <View style={styles.topBarRight}>
           <SyncStatus isSyncing={isRefetching} />
-          <TouchableOpacity
-            onPress={() => router.push('/(modals)/stock-producto' as never)}
-            activeOpacity={0.8}
-            style={[
-              styles.newProductBtn,
-              {
-                backgroundColor: theme.surfaceMuted,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <PackagePlus size={16} color={theme.textPrimary} />
-            <Text
-              style={[styles.newProductBtnText, { color: theme.textPrimary }]}
-            >
-              Nuevo Producto
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
 
@@ -139,7 +123,7 @@ export default function StockDashboardScreen() {
           />
         }
       >
-        {/* 1. ACCIONES PROTAGONISTAS: Entrada / Salida en 1 toque */}
+        {/* 1. ACCIONES PROTAGONISTAS: Entrada / Salida / Nuevo Producto */}
         <View style={styles.heroActionsRow}>
           <TouchableOpacity
             onPress={() => abrirMovimiento(undefined, 'ENTRADA')}
@@ -166,6 +150,40 @@ export default function StockDashboardScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.heroActionTitle}>- Registrar Salida</Text>
               <Text style={styles.heroActionSub}>Descontar venta / uso</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(modals)/stock-producto' as never)}
+            activeOpacity={0.86}
+            style={[
+              styles.heroActionBtn,
+              {
+                backgroundColor: theme.surface,
+                borderWidth: 1.5,
+                borderColor: theme.primary,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.heroActionIconBox,
+                { backgroundColor: theme.primarySoft },
+              ]}
+            >
+              <PackagePlus size={22} color={theme.primary} strokeWidth={2.5} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[styles.heroActionTitle, { color: theme.primary }]}
+              >
+                + Nuevo Producto
+              </Text>
+              <Text
+                style={[styles.heroActionSub, { color: theme.textSecondary }]}
+              >
+                Agregar mercadería
+              </Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -329,7 +347,11 @@ export default function StockDashboardScreen() {
             >
               {stockBajoCount > 0
                 ? 'Tocá para filtrar los productos bajos'
-                : `${productos.length} productos disponibles`}
+                : `${productos.length} ${
+                    productos.length === 1
+                      ? 'producto disponible'
+                      : 'productos disponibles'
+                  }`}
             </Text>
           </TouchableOpacity>
         </View>

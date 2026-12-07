@@ -288,6 +288,22 @@ function stockSheetToObjects(sheetName, headersSchema) {
   });
 }
 
+function formatSheetDate(val) {
+  if (!val) return undefined;
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'dd-MM-yyyy');
+  }
+  return String(val);
+}
+
+function formatSheetTime(val) {
+  if (!val) return undefined;
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, Session.getScriptTimeZone(), 'HH:mm');
+  }
+  return String(val);
+}
+
 function getStockProductos() {
   return stockSheetToObjects(SHEET_NAMES.STOCK_PRODUCTOS, SCHEMA.STOCK_PRODUCTOS)
     .filter(function(p) { return String(p.activo).toUpperCase() !== 'FALSE'; })
@@ -299,12 +315,12 @@ function getStockProductos() {
         tipoMedida: String(p.tipoMedida || 'UNIDAD') === 'PESO' ? 'PESO' : 'UNIDAD',
         stockActual: Number(p.stockActual) || 0,
         stockMinimo: Number(p.stockMinimo) || 0,
-        ultimaEntradaFecha: p.ultimaEntradaFecha ? String(p.ultimaEntradaFecha) : undefined,
-        ultimaEntradaHora: p.ultimaEntradaHora ? String(p.ultimaEntradaHora) : undefined,
+        ultimaEntradaFecha: formatSheetDate(p.ultimaEntradaFecha),
+        ultimaEntradaHora: formatSheetTime(p.ultimaEntradaHora),
         ultimaEntradaCantidad: p.ultimaEntradaCantidad !== '' && p.ultimaEntradaCantidad !== undefined ? Number(p.ultimaEntradaCantidad) : undefined,
         ultimaEntradaUnidad: p.ultimaEntradaUnidad ? String(p.ultimaEntradaUnidad) : undefined,
-        ultimaSalidaFecha: p.ultimaSalidaFecha ? String(p.ultimaSalidaFecha) : undefined,
-        ultimaSalidaHora: p.ultimaSalidaHora ? String(p.ultimaSalidaHora) : undefined,
+        ultimaSalidaFecha: formatSheetDate(p.ultimaSalidaFecha),
+        ultimaSalidaHora: formatSheetTime(p.ultimaSalidaHora),
         ultimaSalidaCantidad: p.ultimaSalidaCantidad !== '' && p.ultimaSalidaCantidad !== undefined ? Number(p.ultimaSalidaCantidad) : undefined,
         ultimaSalidaUnidad: p.ultimaSalidaUnidad ? String(p.ultimaSalidaUnidad) : undefined,
         activo: true
@@ -318,8 +334,8 @@ function getStockMovimientos() {
     .map(function(m) {
       return {
         id: String(m.id),
-        fecha: String(m.fecha),
-        hora: String(m.hora || '00:00'),
+        fecha: formatSheetDate(m.fecha) || '',
+        hora: formatSheetTime(m.hora) || '00:00',
         productoId: String(m.productoId),
         productoNombre: String(m.productoNombre),
         tipo: String(m.tipo) === 'SALIDA' ? 'SALIDA' : 'ENTRADA',
