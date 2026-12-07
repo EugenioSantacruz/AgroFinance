@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
+import { APP_CONFIG } from '../../src/constants/config';
 import { BaseContainerTemplate } from '../../src/templates/BaseContainerTemplate';
 import {
   AmbitoSwitch,
@@ -30,6 +31,13 @@ import { formatRelativeDueLabel } from '../../src/utils/dates';
 import { formatMoney, formatNumberPY } from '../../src/utils/formatters';
 
 export default function DashboardScreen() {
+  if (APP_CONFIG.STOCK_ONLY_MODE) {
+    return <Redirect href={'/(tabs)/stock' as never} />;
+  }
+  return <FinancialDashboardScreen />;
+}
+
+function FinancialDashboardScreen() {
   const router = useRouter();
   const { theme } = useTheme();
   const { isDesktop } = useBreakpoint();

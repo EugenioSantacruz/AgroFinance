@@ -10,8 +10,11 @@ import {
   CalendarClock,
   Eye,
   EyeOff,
+  History,
   Landmark,
   Moon,
+  Package,
+  PackagePlus,
   Plus,
   Receipt,
   ShieldCheck,
@@ -19,6 +22,7 @@ import {
   Sun,
   Coins,
 } from 'lucide-react-native';
+import { APP_CONFIG } from '../../constants/config';
 import { useTheme } from '../../context/ThemeContext';
 import { usePrivacy } from '../../context/PrivacyContext';
 import { SyncStatus } from '../ui/SyncStatus';
@@ -31,6 +35,25 @@ interface NavItem {
   icon: React.ComponentType<{ size: number; color: string }>;
   path: string;
 }
+
+const STOCK_NAV_ITEMS: NavItem[] = [
+  {
+    id: 'stock',
+    name: 'stock',
+    label: 'Dashboard Stock',
+    subtitle: 'Disponible, Últ. Entrada y Salida',
+    icon: Package,
+    path: '/(tabs)/stock',
+  },
+  {
+    id: 'stock-historial',
+    name: 'stock-historial',
+    label: 'Entradas y Salidas',
+    subtitle: 'Historial de Movimientos',
+    icon: History,
+    path: '/(tabs)/stock-historial',
+  },
+];
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -78,12 +101,23 @@ export const DesktopSidebar: React.FC = () => {
     toggleDisplayCurrency,
   } = usePrivacy();
 
+  const stockOnly = APP_CONFIG.STOCK_ONLY_MODE;
+  const visibleNavItems = stockOnly ? STOCK_NAV_ITEMS : NAV_ITEMS;
+
   const isItemActive = (item: NavItem) => {
     if (item.name === 'index') {
       return (
         pathname === '/' ||
         pathname === '/(tabs)' ||
         pathname === '/(tabs)/index'
+      );
+    }
+    if (item.name === 'stock') {
+      return (
+        pathname === '/' ||
+        pathname === '/(tabs)' ||
+        pathname === '/(tabs)/stock' ||
+        pathname === '/stock'
       );
     }
     return pathname.includes(item.name);
@@ -115,34 +149,42 @@ export const DesktopSidebar: React.FC = () => {
               AgroFinance
             </Text>
             <Text style={[styles.brandSubtitle, { color: theme.textSecondary }]}>
-              Gestión Bimoneda PY
+              {stockOnly ? 'Control Simple de Stock' : 'Gestión Bimoneda PY'}
             </Text>
           </View>
         </View>
 
-        {/* Campaña badge */}
-        <View
-          style={[
-            styles.campanaBadge,
-            { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
-          ]}
-        >
+        {/* Campaña badge (oculto en modo solo stock) */}
+        {!stockOnly && (
           <View
-            style={[styles.campanaDot, { backgroundColor: theme.primary }]}
-          />
-          <Text
-            style={[styles.campanaText, { color: theme.textSecondary }]}
-            numberOfLines={1}
+            style={[
+              styles.campanaBadge,
+              { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
+            ]}
           >
-            Campaña 2025/2026
-          </Text>
-        </View>
+            <View
+              style={[styles.campanaDot, { backgroundColor: theme.primary }]}
+            />
+            <Text
+              style={[styles.campanaText, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              Campaña 2025/2026
+            </Text>
+          </View>
+        )}
       </View>
 
-      {/* Botón Principal Registrar Movimiento */}
+      {/* Botón Principal */}
       <View style={styles.actionContainer}>
         <TouchableOpacity
-          onPress={() => router.push('/(modals)/registrar' as never)}
+          onPress={() =>
+            router.push(
+              (stockOnly
+                ? '/(modals)/stock-movimiento'
+                : '/(modals)/registrar') as never
+            )
+          }
           activeOpacity={0.85}
           style={[
             styles.registerBtn,
@@ -152,20 +194,24 @@ export const DesktopSidebar: React.FC = () => {
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Registrar nuevo movimiento"
+          accessibilityLabel={
+            stockOnly ? 'Registrar entrada o salida' : 'Registrar nuevo movimiento'
+          }
         >
           <Plus size={18} color="#FFFFFF" strokeWidth={2.8} />
-          <Text style={styles.registerBtnText}>Registrar Movimiento</Text>
+          <Text style={styles.registerBtnText}>
+            {stockOnly ? 'Entrada / Salida' : 'Registrar Movimiento'}
+          </Text>
         </TouchableOpacity>
       </View>
 
       {/* Navegación Principal */}
       <View style={styles.navSection}>
         <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
-          MÓDULOS DEL SISTEMA
+          {stockOnly ? 'CONTROL DE STOCK' : 'MÓDULOS DEL SISTEMA'}
         </Text>
         <View style={styles.navList}>
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const active = isItemActive(item);
             const Icon = item.icon;
             return (
@@ -222,25 +268,54 @@ export const DesktopSidebar: React.FC = () => {
         <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
           ACCIONES RÁPIDAS
         </Text>
-        <View style={{ gap: 6 }}>
-          <TouchableOpacity
-            onPress={() => router.push('/(modals)/transferir' as never)}
-            style={[styles.smallQuickBtn, { backgroundColor: theme.surfaceMuted }]}
-          >
-            <Text style={[styles.smallQuickText, { color: theme.textPrimary }]}>
-              ⇄ Transferir entre Cuentas
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => router.push('/(modals)/cotizacion' as never)}
-            style={[styles.smallQuickBtn, { backgroundColor: theme.surfaceMuted }]}
-          >
-            <Coins size={14} color={theme.textSecondary} />
-            <Text style={[styles.smallQuickText, { color: theme.textPrimary }]}>
-              Tasa BCP / Cotización
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {stockOnly ? (
+          <View style={{ gap: 6 }}>
+            <TouchableOpacity
+              onPress={() => router.push('/(modals)/stock-producto' as never)}
+              style={[
+                styles.smallQuickBtn,
+                { backgroundColor: theme.surfaceMuted },
+              ]}
+            >
+              <PackagePlus size={14} color={theme.textSecondary} />
+              <Text
+                style={[styles.smallQuickText, { color: theme.textPrimary }]}
+              >
+                Nuevo Producto
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={{ gap: 6 }}>
+            <TouchableOpacity
+              onPress={() => router.push('/(modals)/transferir' as never)}
+              style={[
+                styles.smallQuickBtn,
+                { backgroundColor: theme.surfaceMuted },
+              ]}
+            >
+              <Text
+                style={[styles.smallQuickText, { color: theme.textPrimary }]}
+              >
+                ⇄ Transferir entre Cuentas
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push('/(modals)/cotizacion' as never)}
+              style={[
+                styles.smallQuickBtn,
+                { backgroundColor: theme.surfaceMuted },
+              ]}
+            >
+              <Coins size={14} color={theme.textSecondary} />
+              <Text
+                style={[styles.smallQuickText, { color: theme.textPrimary }]}
+              >
+                Tasa BCP / Cotización
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
       <View style={{ flex: 1 }} />
@@ -260,60 +335,66 @@ export const DesktopSidebar: React.FC = () => {
           <SyncStatus />
         </View>
 
-        {/* Currency Switcher */}
-        <View style={styles.footerRow}>
-          <Text style={[styles.footerLabel, { color: theme.textMuted }]}>
-            Moneda Vista
-          </Text>
-          <TouchableOpacity
-            onPress={toggleDisplayCurrency}
-            activeOpacity={0.8}
-            style={[
-              styles.footerTogglePill,
-              {
-                backgroundColor:
-                  displayCurrency === 'USD'
-                    ? theme.usdBadgeBg
-                    : theme.pygBadgeBg,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                fontSize: 11,
-                fontWeight: '800',
-                color:
-                  displayCurrency === 'USD'
-                    ? theme.usdBadgeText
-                    : theme.pygBadgeText,
-              }}
-            >
-              {displayCurrency === 'USD' ? '$ USD' : 'Gs. PYG'}
+        {/* Currency Switcher (oculto en modo solo stock) */}
+        {!stockOnly && (
+          <View style={styles.footerRow}>
+            <Text style={[styles.footerLabel, { color: theme.textMuted }]}>
+              Moneda Vista
             </Text>
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              onPress={toggleDisplayCurrency}
+              activeOpacity={0.8}
+              style={[
+                styles.footerTogglePill,
+                {
+                  backgroundColor:
+                    displayCurrency === 'USD'
+                      ? theme.usdBadgeBg
+                      : theme.pygBadgeBg,
+                },
+              ]}
+            >
+              <Text
+                style={{
+                  fontSize: 11,
+                  fontWeight: '800',
+                  color:
+                    displayCurrency === 'USD'
+                      ? theme.usdBadgeText
+                      : theme.pygBadgeText,
+                }}
+              >
+                {displayCurrency === 'USD' ? '$ USD' : 'Gs. PYG'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Controls Row: Privacy & Theme */}
         <View style={styles.controlsRow}>
-          <TouchableOpacity
-            onPress={togglePrivacy}
-            activeOpacity={0.8}
-            style={[
-              styles.controlBtn,
-              { backgroundColor: theme.surfaceMuted },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={isPrivate ? 'Mostrar montos' : 'Ocultar montos'}
-          >
-            {isPrivate ? (
-              <EyeOff size={16} color={theme.textPrimary} />
-            ) : (
-              <Eye size={16} color={theme.textPrimary} />
-            )}
-            <Text style={[styles.controlBtnText, { color: theme.textPrimary }]}>
-              {isPrivate ? 'Oculto' : 'Visible'}
-            </Text>
-          </TouchableOpacity>
+          {!stockOnly && (
+            <TouchableOpacity
+              onPress={togglePrivacy}
+              activeOpacity={0.8}
+              style={[
+                styles.controlBtn,
+                { backgroundColor: theme.surfaceMuted },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={isPrivate ? 'Mostrar montos' : 'Ocultar montos'}
+            >
+              {isPrivate ? (
+                <EyeOff size={16} color={theme.textPrimary} />
+              ) : (
+                <Eye size={16} color={theme.textPrimary} />
+              )}
+              <Text
+                style={[styles.controlBtnText, { color: theme.textPrimary }]}
+              >
+                {isPrivate ? 'Oculto' : 'Visible'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             onPress={toggleTheme}

@@ -1,6 +1,11 @@
 export const APP_CONFIG = {
   APP_NAME: 'AgroFinance PY',
-  SUBTITLE: 'Gestión Patrimonial, Negocio & Flujo Bimoneda',
+  SUBTITLE: 'Control Simple de Stock & Mercadería',
+  /**
+   * Modo simplificado: muestra solo el módulo de Stock en el menú
+   * manteniendo las pantallas financieras listas para habilitar más adelante.
+   */
+  STOCK_ONLY_MODE: true,
   GAS_URL: process.env.EXPO_PUBLIC_GAS_URL || '',
   MASTER_PIN: process.env.EXPO_PUBLIC_MASTER_PIN || '246810',
   DEFAULT_LOCALE: 'es-PY',
@@ -16,5 +21,6 @@ export const APP_CONFIG = {
     REMEMBER_DEVICE_UNTIL: '@agrofinance:remember_device_until',
     LAST_ACCOUNT_ID: '@agrofinance:last_account_id',
     MOCK_STATE_CACHE: '@agrofinance:mock_state_v2',
+    STOCK_STATE_CACHE: '@agrofinance:stock_state_v1',
   },
 } as const;

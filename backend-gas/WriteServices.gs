@@ -165,3 +165,224 @@ function ajustarSaldoCuentaAtomico(payload) {
   throw new Error('Cuenta no encontrada para conciliación.');
 }
 
+// ============================================================================
+// MÓDULO SIMPLE DE STOCK (UNIDADES, KG Y G)
+// ============================================================================
+
+function convertirCantidadStockBase(cantidad, unidad, tipoMedida) {
+  if (tipoMedida === 'UNIDAD') {
+    if (unidad !== 'unidad') {
+      throw new Error('Este producto se maneja por unidad.');
+    }
+    return Math.round(cantidad * 100) / 100;
+  }
+  if (unidad !== 'kg' && unidad !== 'g') {
+    throw new Error('Este producto se maneja por peso (kg o g).');
+  }
+  if (unidad === 'g') {
+    return Math.round(cantidad) / 1000;
+  }
+  return Math.round(cantidad * 1000) / 1000;
+}
+
+function aplicarDeltaStockBase(stockActual, cantidad, unidad, tipoMedida, tipoMov) {
+  const sign = tipoMov === 'ENTRADA' ? 1 : -1;
+  if (tipoMedida === 'UNIDAD') {
+    return (Math.round(stockActual * 100) + sign * Math.round(cantidad * 100)) / 100;
+  }
+  const actualGramos = Math.round(stockActual * 1000);
+  const deltaGramos = unidad === 'g' ? Math.round(cantidad) : Math.round(cantidad * 1000);
+  return (actualGramos + sign * deltaGramos) / 1000;
+}
+
+function formatHoraHHMM(dateObj) {
+  const h = String(dateObj.getHours()).padStart(2, '0');
+  const m = String(dateObj.getMinutes()).padStart(2, '0');
+  return h + ':' + m;
+}
+
+function crearProductoStockAtomico(payload) {
+  const nombre = String(payload.nombre || '').trim();
+  if (!nombre) throw new Error('El nombre del producto es obligatorio.');
+
+  const tipoMedida = String(payload.tipoMedida || 'UNIDAD') === 'PESO' ? 'PESO' : 'UNIDAD';
+  const unidadInicial = payload.unidadInicial || (tipoMedida === 'PESO' ? 'kg' : 'unidad');
+  const stockInicialRaw = Number(payload.stockInicial) || 0;
+  const stockInicialBase = stockInicialRaw > 0
+    ? convertirCantidadStockBase(stockInicialRaw, unidadInicial, tipoMedida)
+    : 0;
+  const stockMinimo = Number(payload.stockMinimo) || 0;
+  const categoria = String(payload.categoria || 'General').trim() || 'General';
+
+  const sheetProd = getOrCreateStockSheet(SHEET_NAMES.STOCK_PRODUCTOS, SCHEMA.STOCK_PRODUCTOS);
+  const sheetMov = getOrCreateStockSheet(SHEET_NAMES.STOCK_MOVIMIENTOS, SCHEMA.STOCK_MOVIMIENTOS);
+
+  const now = new Date();
+  const id = 'STK-' + now.getTime();
+  const fecha = formatDateDDMMYYYY(now);
+  const hora = formatHoraHHMM(now);
+
+  sheetProd.appendRow([
+    id,
+    nombre,
+    categoria,
+    tipoMedida,
+    stockInicialBase,
+    stockMinimo,
+    stockInicialBase > 0 ? fecha : '',
+    stockInicialBase > 0 ? hora : '',
+    stockInicialBase > 0 ? stockInicialRaw : '',
+    stockInicialBase > 0 ? unidadInicial : '',
+    '',
+    '',
+    '',
+    '',
+    'TRUE'
+  ]);
+
+  if (stockInicialBase > 0) {
+    sheetMov.appendRow([
+      'SMOV-' + now.getTime(),
+      fecha,
+      hora,
+      id,
+      nombre,
+      'ENTRADA',
+      stockInicialRaw,
+      unidadInicial,
+      stockInicialBase,
+      stockInicialBase,
+      'Stock inicial',
+      'FALSE'
+    ]);
+  }
+
+  return {
+    id: id,
+    nombre: nombre,
+    categoria: categoria,
+    tipoMedida: tipoMedida,
+    stockActual: stockInicialBase,
+    stockMinimo: stockMinimo,
+    activo: true
+  };
+}
+
+function registrarMovimientoStockAtomico(payload) {
+  const sheetProd = getOrCreateStockSheet(SHEET_NAMES.STOCK_PRODUCTOS, SCHEMA.STOCK_PRODUCTOS);
+  const sheetMov = getOrCreateStockSheet(SHEET_NAMES.STOCK_MOVIMIENTOS, SCHEMA.STOCK_MOVIMIENTOS);
+
+  const cantidad = Number(payload.cantidad) || 0;
+  if (cantidad <= 0) throw new Error('La cantidad debe ser mayor a cero.');
+
+  const tipoMov = String(payload.tipo) === 'SALIDA' ? 'SALIDA' : 'ENTRADA';
+  const rows = sheetProd.getDataRange().getValues();
+  let rowIndex = -1;
+  let producto = null;
+
+  for (let i = 1; i < rows.length; i++) {
+    if (String(rows[i][0]) === String(payload.productoId)) {
+      rowIndex = i + 1;
+      producto = rows[i];
+      break;
+    }
+  }
+
+  if (!producto) throw new Error('Producto no encontrado: ' + payload.productoId);
+
+  const tipoMedida = String(producto[3] || 'UNIDAD') === 'PESO' ? 'PESO' : 'UNIDAD';
+  const unidad = String(payload.unidad || (tipoMedida === 'PESO' ? 'kg' : 'unidad'));
+  const cantidadBase = convertirCantidadStockBase(cantidad, unidad, tipoMedida);
+  const stockActual = Number(producto[4]) || 0;
+  const nuevoStock = aplicarDeltaStockBase(stockActual, cantidad, unidad, tipoMedida, tipoMov);
+
+  if (nuevoStock < 0) {
+    throw new Error('Stock insuficiente. Disponible: ' + stockActual + (tipoMedida === 'PESO' ? ' kg' : ' u'));
+  }
+
+  const now = new Date();
+  const fecha = payload.fecha || formatDateDDMMYYYY(now);
+  const hora = payload.hora || formatHoraHHMM(now);
+  const movId = 'SMOV-' + now.getTime();
+  const productoNombre = String(producto[1]);
+
+  sheetProd.getRange(rowIndex, 5).setValue(nuevoStock);
+  if (tipoMov === 'ENTRADA') {
+    sheetProd.getRange(rowIndex, 7, 1, 4).setValues([[fecha, hora, cantidad, unidad]]);
+  } else {
+    sheetProd.getRange(rowIndex, 11, 1, 4).setValues([[fecha, hora, cantidad, unidad]]);
+  }
+
+  sheetMov.appendRow([
+    movId,
+    fecha,
+    hora,
+    String(producto[0]),
+    productoNombre,
+    tipoMov,
+    cantidad,
+    unidad,
+    cantidadBase,
+    nuevoStock,
+    payload.nota || '',
+    'FALSE'
+  ]);
+
+  return {
+    id: movId,
+    fecha: fecha,
+    hora: hora,
+    productoId: String(producto[0]),
+    productoNombre: productoNombre,
+    tipo: tipoMov,
+    cantidad: cantidad,
+    unidad: unidad,
+    cantidadBase: cantidadBase,
+    stockResultante: nuevoStock,
+    nota: payload.nota || ''
+  };
+}
+
+function anularMovimientoStockAtomico(payload) {
+  const sheetProd = getOrCreateStockSheet(SHEET_NAMES.STOCK_PRODUCTOS, SCHEMA.STOCK_PRODUCTOS);
+  const sheetMov = getOrCreateStockSheet(SHEET_NAMES.STOCK_MOVIMIENTOS, SCHEMA.STOCK_MOVIMIENTOS);
+
+  const movRows = sheetMov.getDataRange().getValues();
+  let movRowIdx = -1;
+  let movRow = null;
+  for (let i = 1; i < movRows.length; i++) {
+    if (String(movRows[i][0]) === String(payload.movimientoId)) {
+      movRowIdx = i + 1;
+      movRow = movRows[i];
+      break;
+    }
+  }
+  if (!movRow || String(movRow[11]).toUpperCase() === 'TRUE') {
+    throw new Error('Movimiento de stock no encontrado o ya anulado.');
+  }
+
+  const productoId = String(movRow[3]);
+  const tipoMov = String(movRow[5]);
+  const cantidad = Number(movRow[6]) || 0;
+  const unidad = String(movRow[7]);
+
+  const prodRows = sheetProd.getDataRange().getValues();
+  for (let i = 1; i < prodRows.length; i++) {
+    if (String(prodRows[i][0]) === productoId) {
+      const tipoMedida = String(prodRows[i][3] || 'UNIDAD') === 'PESO' ? 'PESO' : 'UNIDAD';
+      const stockActual = Number(prodRows[i][4]) || 0;
+      const tipoReverso = tipoMov === 'ENTRADA' ? 'SALIDA' : 'ENTRADA';
+      const stockRevertido = aplicarDeltaStockBase(stockActual, cantidad, unidad, tipoMedida, tipoReverso);
+      if (stockRevertido < 0) {
+        throw new Error('No se puede anular esta entrada porque el stock quedaría negativo.');
+      }
+      sheetProd.getRange(i + 1, 5).setValue(stockRevertido);
+      break;
+    }
+  }
+
+  sheetMov.getRange(movRowIdx, 12).setValue('TRUE');
+  return { ok: true, movimientoId: payload.movimientoId };
+}
+
+

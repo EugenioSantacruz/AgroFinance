@@ -12,6 +12,8 @@ const SHEET_NAMES = {
   PRESTAMOS: 'Prestamos',
   CUOTAS_PROYECTADAS: 'Cuotas_Proyectadas',
   COTIZACIONES: 'Cotizaciones',
+  STOCK_PRODUCTOS: 'Stock_Productos',
+  STOCK_MOVIMIENTOS: 'Stock_Movimientos',
 };
 
 /**
@@ -134,6 +136,41 @@ const SCHEMA = {
     'ventaPYG',           // D: 7860
     'referenciaBCP',      // E: 7835
     'vigente'             // F: TRUE | FALSE
+  ],
+
+  // 9. Pestaña: Stock_Productos
+  STOCK_PRODUCTOS: [
+    'id',                    // A: STK-001
+    'nombre',                // B: Semilla de Soja
+    'categoria',             // C: Insumos / Granos / General
+    'tipoMedida',            // D: UNIDAD | PESO
+    'stockActual',           // E: Número (en 'unidad' o en 'kg')
+    'stockMinimo',           // F: Número (alerta stock bajo)
+    'ultimaEntradaFecha',    // G: DD-MM-AAAA
+    'ultimaEntradaHora',     // H: HH:mm
+    'ultimaEntradaCantidad', // I: Número en unidad ingresada
+    'ultimaEntradaUnidad',   // J: unidad | kg | g
+    'ultimaSalidaFecha',     // K: DD-MM-AAAA
+    'ultimaSalidaHora',      // L: HH:mm
+    'ultimaSalidaCantidad',  // M: Número en unidad ingresada
+    'ultimaSalidaUnidad',    // N: unidad | kg | g
+    'activo'                 // O: TRUE | FALSE
+  ],
+
+  // 10. Pestaña: Stock_Movimientos
+  STOCK_MOVIMIENTOS: [
+    'id',               // A: SMOV-...
+    'fecha',            // B: DD-MM-AAAA
+    'hora',             // C: HH:mm
+    'productoId',       // D: FK -> Stock_Productos.id
+    'productoNombre',   // E: Nombre del producto
+    'tipo',             // F: ENTRADA | SALIDA
+    'cantidad',         // G: Cantidad ingresada (ej. 200)
+    'unidad',           // H: unidad | kg | g
+    'cantidadBase',     // I: Cantidad en unidad base (ej. 0.2 kg)
+    'stockResultante',  // J: Stock luego del movimiento en unidad base
+    'nota',             // K: Detalle opcional
+    'anulado'           // L: TRUE | FALSE
   ]
 };
 
@@ -146,6 +183,17 @@ function getSheetByNameSafe(name) {
   const sheet = ss.getSheetByName(name);
   if (!sheet) {
     throw new Error('No se encontró la pestaña requerida: ' + name);
+  }
+  return sheet;
+}
+
+function getOrCreateStockSheet(sheetName, headers) {
+  const ss = getSpreadsheet();
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow(headers);
+    sheet.setFrozenRows(1);
   }
   return sheet;
 }

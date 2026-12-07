@@ -270,3 +270,89 @@ function getBootstrapData() {
   };
 }
 
+// ============================================================================
+// MÓDULO SIMPLE DE STOCK (UNIDADES, KG Y G)
+// ============================================================================
+
+function stockSheetToObjects(sheetName, headersSchema) {
+  const sheet = getOrCreateStockSheet(sheetName, headersSchema);
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length <= 1) return [];
+  const headers = rows[0];
+  return rows.slice(1).filter(function(r) { return r[0] !== ''; }).map(function(row) {
+    const obj = {};
+    headers.forEach(function(h, idx) {
+      obj[h] = row[idx];
+    });
+    return obj;
+  });
+}
+
+function getStockProductos() {
+  return stockSheetToObjects(SHEET_NAMES.STOCK_PRODUCTOS, SCHEMA.STOCK_PRODUCTOS)
+    .filter(function(p) { return String(p.activo).toUpperCase() !== 'FALSE'; })
+    .map(function(p) {
+      return {
+        id: String(p.id),
+        nombre: String(p.nombre),
+        categoria: p.categoria ? String(p.categoria) : 'General',
+        tipoMedida: String(p.tipoMedida || 'UNIDAD') === 'PESO' ? 'PESO' : 'UNIDAD',
+        stockActual: Number(p.stockActual) || 0,
+        stockMinimo: Number(p.stockMinimo) || 0,
+        ultimaEntradaFecha: p.ultimaEntradaFecha ? String(p.ultimaEntradaFecha) : undefined,
+        ultimaEntradaHora: p.ultimaEntradaHora ? String(p.ultimaEntradaHora) : undefined,
+        ultimaEntradaCantidad: p.ultimaEntradaCantidad !== '' && p.ultimaEntradaCantidad !== undefined ? Number(p.ultimaEntradaCantidad) : undefined,
+        ultimaEntradaUnidad: p.ultimaEntradaUnidad ? String(p.ultimaEntradaUnidad) : undefined,
+        ultimaSalidaFecha: p.ultimaSalidaFecha ? String(p.ultimaSalidaFecha) : undefined,
+        ultimaSalidaHora: p.ultimaSalidaHora ? String(p.ultimaSalidaHora) : undefined,
+        ultimaSalidaCantidad: p.ultimaSalidaCantidad !== '' && p.ultimaSalidaCantidad !== undefined ? Number(p.ultimaSalidaCantidad) : undefined,
+        ultimaSalidaUnidad: p.ultimaSalidaUnidad ? String(p.ultimaSalidaUnidad) : undefined,
+        activo: true
+      };
+    });
+}
+
+function getStockMovimientos() {
+  return stockSheetToObjects(SHEET_NAMES.STOCK_MOVIMIENTOS, SCHEMA.STOCK_MOVIMIENTOS)
+    .filter(function(m) { return String(m.anulado).toUpperCase() !== 'TRUE'; })
+    .map(function(m) {
+      return {
+        id: String(m.id),
+        fecha: String(m.fecha),
+        hora: String(m.hora || '00:00'),
+        productoId: String(m.productoId),
+        productoNombre: String(m.productoNombre),
+        tipo: String(m.tipo) === 'SALIDA' ? 'SALIDA' : 'ENTRADA',
+        cantidad: Number(m.cantidad) || 0,
+        unidad: String(m.unidad || 'unidad'),
+        cantidadBase: Number(m.cantidadBase) || 0,
+        stockResultante: Number(m.stockResultante) || 0,
+        nota: m.nota ? String(m.nota) : undefined,
+        anulado: false
+      };
+    })
+    .reverse();
+}
+
+function getStockDashboard() {
+  const productos = getStockProductos();
+  const movimientos = getStockMovimientos();
+  const entradas = movimientos.filter(function(m) { return m.tipo === 'ENTRADA'; });
+  const salidas = movimientos.filter(function(m) { return m.tipo === 'SALIDA'; });
+  const stockBajo = productos.filter(function(p) { return p.stockMinimo > 0 && p.stockActual <= p.stockMinimo; }).length;
+
+  return {
+    productos: productos,
+    movimientos: movimientos,
+    resumen: {
+      totalProductos: productos.length,
+      productosStockBajo: stockBajo,
+      totalEntradas: entradas.length,
+      totalSalidas: salidas.length,
+      ultimaEntrada: entradas[0] || undefined,
+      ultimaSalida: salidas[0] || undefined
+    }
+  };
+}
+
+

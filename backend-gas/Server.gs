@@ -36,6 +36,15 @@ function doGet(e) {
       case 'getCategorias':
         payload = typeof getCategoriasConfig === 'function' ? getCategoriasConfig() : [];
         break;
+      case 'getStockDashboard':
+        payload = getStockDashboard();
+        break;
+      case 'getStockProductos':
+        payload = getStockProductos();
+        break;
+      case 'getStockMovimientos':
+        payload = getStockMovimientos();
+        break;
       default:
         throw new Error('Acción GET no reconocida: ' + action);
     }
@@ -73,6 +82,15 @@ function doPost(e) {
         break;
       case 'actualizarCotizacion':
         result = actualizarCotizacionUSD(body.payload);
+        break;
+      case 'crearProductoStock':
+        result = crearProductoStockAtomico(body.payload);
+        break;
+      case 'registrarMovimientoStock':
+        result = registrarMovimientoStockAtomico(body.payload);
+        break;
+      case 'anularMovimientoStock':
+        result = anularMovimientoStockAtomico(body.payload);
         break;
       default:
         throw new Error('Acción POST no reconocida: ' + action);

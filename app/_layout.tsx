@@ -58,6 +58,14 @@ export default function RootLayout() {
                 name="(modals)/comprobante"
                 options={{ presentation: 'modal' }}
               />
+              <Stack.Screen
+                name="(modals)/stock-movimiento"
+                options={{ presentation: 'modal' }}
+              />
+              <Stack.Screen
+                name="(modals)/stock-producto"
+                options={{ presentation: 'modal' }}
+              />
             </Stack>
           </BiometricProvider>
         </PrivacyProvider>

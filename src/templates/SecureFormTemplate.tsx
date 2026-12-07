@@ -225,7 +225,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   modalCardDesktop: {
-    flex: 0,
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 'auto',
     maxHeight: '92%',
     borderRadius: 20,
     borderWidth: 1,
