@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -9,16 +9,30 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Check, Package, Scale, X } from 'lucide-react-native';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Package,
+  Plus,
+  Scale,
+  X,
+} from 'lucide-react-native';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useCrearProductoStock } from '../../src/hooks/useStock';
-import { TipoMedidaStock, UnidadStock } from '../../src/types/stock';
+import {
+  ProductoStock,
+  TipoMedidaStock,
+  UnidadStock,
+} from '../../src/types/stock';
+import { formatStockQuantity } from '../../src/utils/stock';
 
 export default function StockProductoModal() {
   const router = useRouter();
   const { theme } = useTheme();
   const crearMutation = useCrearProductoStock();
+  const nombreInputRef = useRef<any>(null);
 
   const [nombre, setNombre] = useState('');
   const [categoria, setCategoria] = useState('');
@@ -27,14 +41,18 @@ export default function StockProductoModal() {
   const [unidadInicial, setUnidadInicial] = useState<UnidadStock>('kg');
   const [stockMinimoText, setStockMinimoText] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [creadosSesion, setCreadosSesion] = useState<ProductoStock[]>([]);
+  const [ultimoGuardadoMsg, setUltimoGuardadoMsg] = useState('');
 
   const handleSelectTipo = (t: TipoMedidaStock) => {
     setTipoMedida(t);
     setUnidadInicial(t === 'PESO' ? 'kg' : 'unidad');
   };
 
-  const handleGuardar = () => {
+  const handleGuardar = (cerrarAlTerminar: boolean) => {
     setErrorMsg('');
+    setUltimoGuardadoMsg('');
+
     if (!nombre.trim()) {
       setErrorMsg('Ingresá el nombre del producto.');
       return;
@@ -53,7 +71,26 @@ export default function StockProductoModal() {
         stockMinimo,
       },
       {
-        onSuccess: () => router.back(),
+        onSuccess: (nuevo) => {
+          if (cerrarAlTerminar) {
+            router.back();
+            return;
+          }
+          setCreadosSesion((prev) => [nuevo, ...prev]);
+          setUltimoGuardadoMsg(
+            `"${nuevo.nombre}" guardado (${formatStockQuantity(
+              nuevo.stockActual,
+              nuevo.tipoMedida
+            )})`
+          );
+          // Limpiar campos para cargar el siguiente en 1 segundo
+          setNombre('');
+          setStockInicialText('');
+          setStockMinimoText('');
+          setTimeout(() => {
+            nombreInputRef.current?.focus();
+          }, 80);
+        },
         onError: (err) =>
           setErrorMsg(err instanceof Error ? err.message : String(err)),
       }
@@ -68,9 +105,20 @@ export default function StockProductoModal() {
           { backgroundColor: theme.surface, borderBottomColor: theme.border },
         ]}
       >
-        <Text style={[styles.title, { color: theme.textPrimary }]}>
-          Nuevo Producto
-        </Text>
+        <View>
+          <Text style={[styles.title, { color: theme.textPrimary }]}>
+            Agregar Productos
+          </Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            {creadosSesion.length > 0
+              ? `${creadosSesion.length} ${
+                  creadosSesion.length === 1
+                    ? 'producto agregado'
+                    : 'productos agregados'
+                } recién`
+              : 'Cargá uno o varios productos seguidos'}
+          </Text>
+        </View>
         <TouchableOpacity
           onPress={() => router.back()}
           style={[styles.closeBtn, { backgroundColor: theme.surfaceMuted }]}
@@ -79,20 +127,42 @@ export default function StockProductoModal() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        {ultimoGuardadoMsg ? (
+          <View
+            style={[
+              styles.successBanner,
+              {
+                backgroundColor: theme.successSoft,
+                borderColor: theme.success,
+              },
+            ]}
+          >
+            <CheckCircle2 size={18} color={theme.success} />
+            <Text style={[styles.successBannerText, { color: theme.success }]}>
+              {ultimoGuardadoMsg}. ¡Listo para cargar el siguiente!
+            </Text>
+          </View>
+        ) : null}
+
         <Text style={[styles.label, { color: theme.textSecondary }]}>
           NOMBRE DEL PRODUCTO
         </Text>
         <TextInput
+          ref={nombreInputRef}
           value={nombre}
           onChangeText={setNombre}
           placeholder="Ej: Semilla de Soja, Bolsas, Urea..."
           placeholderTextColor={theme.textMuted}
+          returnKeyType="next"
           style={[
             styles.input,
             {
               backgroundColor: theme.surface,
-              borderColor: theme.border,
+              borderColor: theme.borderStrong,
               color: theme.textPrimary,
             },
           ]}
@@ -268,31 +338,95 @@ export default function StockProductoModal() {
         />
 
         {errorMsg ? (
-          <Text style={[styles.errorText, { color: theme.danger }]}>
-            {errorMsg}
-          </Text>
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: theme.dangerSoft,
+                borderColor: theme.danger,
+              },
+            ]}
+          >
+            <AlertCircle size={18} color={theme.danger} />
+            <Text style={[styles.errorText, { color: theme.danger }]}>
+              {errorMsg}
+            </Text>
+          </View>
         ) : null}
 
-        <TouchableOpacity
-          onPress={handleGuardar}
-          disabled={crearMutation.isPending}
-          style={[
-            styles.submitBtn,
-            {
-              backgroundColor: theme.primary,
-              opacity: crearMutation.isPending ? 0.6 : 1,
-            },
-          ]}
-        >
-          {crearMutation.isPending ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Check size={18} color="#FFFFFF" />
-              <Text style={styles.submitBtnText}>Guardar Producto</Text>
-            </>
-          )}
-        </TouchableOpacity>
+        {/* Botones de acción: Guardar y cargar otro (rápido) o Guardar y salir */}
+        <View style={styles.actionsStack}>
+          <TouchableOpacity
+            onPress={() => handleGuardar(false)}
+            disabled={crearMutation.isPending}
+            style={[
+              styles.submitBtn,
+              {
+                backgroundColor: theme.primary,
+                opacity: crearMutation.isPending ? 0.6 : 1,
+              },
+            ]}
+          >
+            {crearMutation.isPending ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <>
+                <Plus size={18} color="#FFFFFF" />
+                <Text style={styles.submitBtnText}>
+                  Guardar y agregar otro
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => handleGuardar(true)}
+            disabled={crearMutation.isPending}
+            style={[
+              styles.secondaryBtn,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.borderStrong,
+                opacity: crearMutation.isPending ? 0.6 : 1,
+              },
+            ]}
+          >
+            <Check size={16} color={theme.textPrimary} />
+            <Text
+              style={[styles.secondaryBtnText, { color: theme.textPrimary }]}
+            >
+              Guardar y volver al Stock
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Lista compacta de productos cargados en esta sesión */}
+        {creadosSesion.length > 0 && (
+          <View
+            style={[
+              styles.sessionListCard,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.sessionTitle, { color: theme.textMuted }]}>
+              AGREGADOS EN ESTA SESIÓN ({creadosSesion.length})
+            </Text>
+            {creadosSesion.map((p) => (
+              <View key={p.id} style={styles.sessionRow}>
+                <Text
+                  style={[styles.sessionName, { color: theme.textPrimary }]}
+                >
+                  {p.nombre}
+                </Text>
+                <Text
+                  style={[styles.sessionQty, { color: theme.primary }]}
+                >
+                  {formatStockQuantity(p.stockActual, p.tipoMedida)}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -309,6 +443,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   title: { fontSize: 18, fontWeight: '900' },
+  subtitle: { fontSize: 12, fontWeight: '600', marginTop: 1 },
   closeBtn: { padding: 8, borderRadius: RADIUS.full },
   content: {
     padding: SPACING.lg,
@@ -316,7 +451,17 @@ const styles = StyleSheet.create({
     maxWidth: 600,
     width: '100%',
     alignSelf: 'center',
+    paddingBottom: 48,
   },
+  successBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  successBannerText: { fontSize: 13, fontWeight: '800', flex: 1 },
   label: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginTop: 4 },
   input: {
     fontSize: 15,
@@ -348,7 +493,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   unitBtnText: { fontSize: 14, fontWeight: '800' },
-  errorText: { fontSize: 13, fontWeight: '700' },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  errorText: { fontSize: 13, fontWeight: '700', flex: 1 },
+  actionsStack: { gap: 10, marginTop: 6 },
   submitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -356,7 +510,32 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 15,
     borderRadius: RADIUS.md,
-    marginTop: 8,
   },
   submitBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  secondaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  secondaryBtnText: { fontSize: 14, fontWeight: '800' },
+  sessionListCard: {
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: 6,
+    marginTop: 4,
+  },
+  sessionTitle: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
+  sessionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  sessionName: { fontSize: 13, fontWeight: '700' },
+  sessionQty: { fontSize: 13, fontWeight: '800' },
 });

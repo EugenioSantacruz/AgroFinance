@@ -123,7 +123,7 @@ export default function StockDashboardScreen() {
           />
         }
       >
-        {/* 1. ACCIONES PROTAGONISTAS: Entrada / Salida / Nuevo Producto */}
+        {/* 1. ACCIONES PROTAGONISTAS: Entrada / Salida (50% / 50%) */}
         <View style={styles.heroActionsRow}>
           <TouchableOpacity
             onPress={() => abrirMovimiento(undefined, 'ENTRADA')}
@@ -150,40 +150,6 @@ export default function StockDashboardScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.heroActionTitle}>- Registrar Salida</Text>
               <Text style={styles.heroActionSub}>Descontar venta / uso</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => router.push('/(modals)/stock-producto' as never)}
-            activeOpacity={0.86}
-            style={[
-              styles.heroActionBtn,
-              {
-                backgroundColor: theme.surface,
-                borderWidth: 1.5,
-                borderColor: theme.primary,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.heroActionIconBox,
-                { backgroundColor: theme.primarySoft },
-              ]}
-            >
-              <PackagePlus size={22} color={theme.primary} strokeWidth={2.5} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={[styles.heroActionTitle, { color: theme.primary }]}
-              >
-                + Nuevo Producto
-              </Text>
-              <Text
-                style={[styles.heroActionSub, { color: theme.textSecondary }]}
-              >
-                Agregar mercadería
-              </Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -356,7 +322,35 @@ export default function StockDashboardScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* 3. BUSCADOR Y FILTROS */}
+        {/* 3. ENCABEZADO DE INVENTARIO + BOTÓN NUEVO PRODUCTO + BUSCADOR */}
+        <View style={styles.inventoryHeaderRow}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+              Inventario Actual
+            </Text>
+            <Text style={[styles.sectionSub, { color: theme.textMuted }]}>
+              Stock disponible por producto
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => router.push('/(modals)/stock-producto' as never)}
+            activeOpacity={0.85}
+            style={[
+              styles.addProductCta,
+              {
+                backgroundColor: theme.primarySoft,
+                borderColor: theme.primary,
+              },
+            ]}
+          >
+            <PackagePlus size={16} color={theme.primary} />
+            <Text style={[styles.addProductCtaText, { color: theme.primary }]}>
+              + Nuevo Producto
+            </Text>
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.filterSection}>
           <View
             style={[
@@ -744,6 +738,25 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   newProductBtnText: { fontSize: 12, fontWeight: '700' },
+  inventoryHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    flexWrap: 'wrap',
+  },
+  sectionTitle: { fontSize: 16, fontWeight: '900' },
+  sectionSub: { fontSize: 12, fontWeight: '600' },
+  addProductCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+  },
+  addProductCtaText: { fontSize: 13, fontWeight: '800' },
   scrollContent: {
     padding: SPACING.lg,
     paddingBottom: 110,
