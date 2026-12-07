@@ -20,7 +20,7 @@ import {
   Scale,
   Search,
 } from 'lucide-react-native';
-import { SyncStatus } from '../../src/components/ui';
+import { SkeletonBox, SyncStatus } from '../../src/components/ui';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
@@ -421,12 +421,32 @@ export default function StockDashboardScreen() {
         </View>
 
         {/* 4. INVENTARIO ACTUAL */}
-        {isLoading ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={[styles.stateText, { color: theme.textSecondary }]}>
-              Cargando inventario...
-            </Text>
+        {isLoading || isRefetching ? (
+          <View style={styles.productsGrid}>
+            {[1, 2, 3].map((k) => (
+              <View
+                key={k}
+                style={[
+                  styles.productCard,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.border,
+                  },
+                ]}
+              >
+                <SkeletonBox width="45%" height={18} />
+                <SkeletonBox width="35%" height={32} />
+                <SkeletonBox width="100%" height={44} borderRadius={10} />
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <SkeletonBox width="100%" height={44} borderRadius={10} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <SkeletonBox width="100%" height={44} borderRadius={10} />
+                  </View>
+                </View>
+              </View>
+            ))}
           </View>
         ) : productosFiltrados.length === 0 ? (
           <View

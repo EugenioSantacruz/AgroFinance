@@ -10,10 +10,12 @@ import {
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  AlertCircle,
   ArrowDownLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
+  CheckCircle2,
   X,
 } from 'lucide-react-native';
 import { RADIUS, SPACING } from '../../src/constants/theme';
@@ -22,9 +24,14 @@ import {
   useRegistrarMovimientoStock,
   useStockDashboard,
 } from '../../src/hooks/useStock';
-import { TipoMovimientoStock, UnidadStock } from '../../src/types/stock';
+import {
+  MovimientoStock,
+  TipoMovimientoStock,
+  UnidadStock,
+} from '../../src/types/stock';
 import {
   applyStockDelta,
+  formatMovementQuantity,
   formatStockQuantity,
   getAllowedUnits,
 } from '../../src/utils/stock';
@@ -65,6 +72,7 @@ export default function StockMovimientoModal() {
   const [unidad, setUnidad] = useState<UnidadStock>('kg');
   const [nota, setNota] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [confirmado, setConfirmado] = useState<MovimientoStock | null>(null);
 
   useEffect(() => {
     if (!productoId && productos.length > 0) {
@@ -125,7 +133,9 @@ export default function StockMovimientoModal() {
         nota: nota.trim() || undefined,
       },
       {
-        onSuccess: () => router.back(),
+        onSuccess: (mov) => {
+          setConfirmado(mov);
+        },
         onError: (err) => {
           setErrorMsg(err instanceof Error ? err.message : String(err));
         },
@@ -136,6 +146,88 @@ export default function StockMovimientoModal() {
   const allowedUnits = productoSeleccionado
     ? getAllowedUnits(productoSeleccionado.tipoMedida)
     : (['unidad'] as UnidadStock[]);
+
+  if (confirmado) {
+    const esEntrada = confirmado.tipo === 'ENTRADA';
+    const tipoMedida =
+      productoSeleccionado?.tipoMedida ||
+      (confirmado.unidad === 'unidad' ? 'UNIDAD' : 'PESO');
+    return (
+      <View style={[styles.screen, { backgroundColor: theme.background }]}>
+        <View style={styles.successContainer}>
+          <View
+            style={[
+              styles.successIconCircle,
+              {
+                backgroundColor: esEntrada
+                  ? theme.successSoft
+                  : theme.primarySoft,
+              },
+            ]}
+          >
+            <CheckCircle2
+              size={48}
+              color={esEntrada ? theme.success : theme.primary}
+            />
+          </View>
+          <Text style={[styles.successTitle, { color: theme.textPrimary }]}>
+            {esEntrada ? '¡Entrada registrada!' : '¡Salida registrada!'}
+          </Text>
+          <Text style={[styles.successSub, { color: theme.textSecondary }]}>
+            {confirmado.productoNombre}: {esEntrada ? '+' : '-'}
+            {formatMovementQuantity(confirmado.cantidad, confirmado.unidad)}
+          </Text>
+          <View
+            style={[
+              styles.successStockPill,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <Text style={[styles.previewLabel, { color: theme.textMuted }]}>
+              NUEVO STOCK DISPONIBLE
+            </Text>
+            <Text style={[styles.successStockValue, { color: theme.primary }]}>
+              {formatStockQuantity(confirmado.stockResultante, tipoMedida)}
+            </Text>
+          </View>
+
+          <View style={styles.successActions}>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              style={[
+                styles.submitBtn,
+                { backgroundColor: theme.primary, width: '100%' },
+              ]}
+            >
+              <Check size={18} color="#FFFFFF" />
+              <Text style={styles.submitBtnText}>Volver al Stock</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                setConfirmado(null);
+                setCantidadText('');
+                setNota('');
+                setErrorMsg('');
+              }}
+              style={[
+                styles.secondaryBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <Text
+                style={[styles.secondaryBtnText, { color: theme.textPrimary }]}
+              >
+                Registrar otro movimiento
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -457,9 +549,20 @@ export default function StockMovimientoModal() {
         />
 
         {errorMsg ? (
-          <Text style={[styles.errorText, { color: theme.danger }]}>
-            {errorMsg}
-          </Text>
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: theme.dangerSoft,
+                borderColor: theme.danger,
+              },
+            ]}
+          >
+            <AlertCircle size={18} color={theme.danger} />
+            <Text style={[styles.errorText, { color: theme.danger }]}>
+              {errorMsg}
+            </Text>
+          </View>
         ) : null}
 
         <TouchableOpacity
@@ -589,7 +692,52 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   helperText: { fontSize: 13 },
-  errorText: { fontSize: 13, fontWeight: '700' },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  errorText: { fontSize: 13, fontWeight: '700', flex: 1 },
+  successContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.xxl,
+    gap: 14,
+    maxWidth: 460,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  successIconCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successTitle: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
+  successSub: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  successStockPill: {
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    alignItems: 'center',
+    gap: 4,
+    width: '100%',
+  },
+  successStockValue: { fontSize: 28, fontWeight: '900' },
+  successActions: { width: '100%', gap: 10, marginTop: 8 },
+  secondaryBtn: {
+    paddingVertical: 14,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  secondaryBtnText: { fontSize: 14, fontWeight: '800' },
   submitBtn: {
     flexDirection: 'row',
     alignItems: 'center',

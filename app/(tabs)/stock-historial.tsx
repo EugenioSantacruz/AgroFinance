@@ -20,7 +20,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react-native';
-import { SyncStatus } from '../../src/components/ui';
+import { SkeletonList, SyncStatus } from '../../src/components/ui';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
@@ -203,10 +203,8 @@ export default function StockHistorialScreen() {
           </View>
         </View>
 
-        {isLoading ? (
-          <View style={styles.centerState}>
-            <ActivityIndicator size="large" color={theme.primary} />
-          </View>
+        {isLoading || isRefetching ? (
+          <SkeletonList rows={4} />
         ) : movimientosFiltrados.length === 0 ? (
           <View
             style={[
