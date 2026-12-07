@@ -148,7 +148,7 @@ export default function StockHistorialScreen() {
           <SyncStatus isSyncing={isRefetching} />
           {isDesktop && (
             <TouchableOpacity
-              onPress={() => router.push('/(tabs)/stock-movimiento' as never)}
+              onPress={() => router.push('/stock-movimiento' as never)}
               style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
             >
               <Plus size={16} color="#FFFFFF" />

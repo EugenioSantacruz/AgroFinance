@@ -8,8 +8,6 @@ export default function StockMovimientoModalRedirect() {
   if (params.tipo) qs.set('tipo', params.tipo);
   const query = qs.toString();
   return (
-    <Redirect
-      href={`/(tabs)/stock-movimiento${query ? `?${query}` : ''}` as never}
-    />
+    <Redirect href={`/stock-movimiento${query ? `?${query}` : ''}` as never} />
   );
 }

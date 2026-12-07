@@ -66,6 +66,8 @@ export default function RootLayout() {
                 name="(modals)/stock-producto"
                 options={{ presentation: 'modal' }}
               />
+              <Stack.Screen name="stock-movimiento" />
+              <Stack.Screen name="stock-producto" />
             </Stack>
           </BiometricProvider>
         </PrivacyProvider>

@@ -190,7 +190,7 @@ export const DesktopSidebar: React.FC = () => {
           <View style={styles.stockQuickSplit}>
             <TouchableOpacity
               onPress={() =>
-                router.push('/(tabs)/stock-movimiento?tipo=ENTRADA' as never)
+                router.push('/stock-movimiento?tipo=ENTRADA' as never)
               }
               activeOpacity={0.85}
               style={[
@@ -203,7 +203,7 @@ export const DesktopSidebar: React.FC = () => {
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() =>
-                router.push('/(tabs)/stock-movimiento?tipo=SALIDA' as never)
+                router.push('/stock-movimiento?tipo=SALIDA' as never)
               }
               activeOpacity={0.85}
               style={[
@@ -301,7 +301,7 @@ export const DesktopSidebar: React.FC = () => {
         {stockOnly ? (
           <View style={{ gap: 6 }}>
             <TouchableOpacity
-              onPress={() => router.push('/(tabs)/stock-producto' as never)}
+              onPress={() => router.push('/stock-producto' as never)}
               style={[
                 styles.smallQuickBtn,
                 { backgroundColor: theme.surfaceMuted },

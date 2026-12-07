@@ -81,7 +81,7 @@ export default function StockDashboardScreen() {
     const params = new URLSearchParams();
     if (productoId) params.set('productoId', productoId);
     params.set('tipo', tipo);
-    router.push(`/(tabs)/stock-movimiento?${params.toString()}` as never);
+    router.push(`/stock-movimiento?${params.toString()}` as never);
   };
 
   const stockBajoCount = resumen?.productosStockBajo ?? 0;
@@ -348,7 +348,7 @@ export default function StockDashboardScreen() {
           </View>
 
           <TouchableOpacity
-            onPress={() => router.push('/(tabs)/stock-producto' as never)}
+            onPress={() => router.push('/stock-producto' as never)}
             activeOpacity={0.85}
             style={[
               styles.addProductCta,
@@ -494,7 +494,7 @@ export default function StockDashboardScreen() {
               salidas.
             </Text>
             <TouchableOpacity
-              onPress={() => router.push('/(tabs)/stock-producto' as never)}
+              onPress={() => router.push('/stock-producto' as never)}
               style={[styles.emptyBtn, { backgroundColor: theme.primary }]}
             >
               <PackagePlus size={16} color="#FFFFFF" />
@@ -579,7 +579,7 @@ export default function StockDashboardScreen() {
                       <TouchableOpacity
                         onPress={() =>
                           router.push(
-                            `/(tabs)/stock-producto?productoId=${prod.id}` as never
+                            `/stock-producto?productoId=${prod.id}` as never
                           )
                         }
                         style={[
