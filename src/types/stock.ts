@@ -75,6 +75,20 @@ export interface RegistrarMovimientoStockInput {
   hora?: string;
 }
 
+export interface MovimientoStockLoteItemInput {
+  productoId: string;
+  cantidad: number;
+  unidad: UnidadStock;
+}
+
+export interface RegistrarMovimientosStockLoteInput {
+  tipo: TipoMovimientoStock;
+  nota?: string;
+  fecha?: string;
+  hora?: string;
+  items: MovimientoStockLoteItemInput[];
+}
+
 export interface AnularMovimientoStockInput {
   movimientoId: string;
 }

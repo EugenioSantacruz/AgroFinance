@@ -16,16 +16,21 @@ import {
   ArrowUpRight,
   Check,
   CheckCircle2,
+  ChevronDown,
+  Plus,
+  Search,
+  Trash2,
   X,
 } from 'lucide-react-native';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import {
-  useRegistrarMovimientoStock,
+  useRegistrarMovimientosStockLote,
   useStockDashboard,
 } from '../../src/hooks/useStock';
 import {
   MovimientoStock,
+  ProductoStock,
   TipoMovimientoStock,
   UnidadStock,
 } from '../../src/types/stock';
@@ -35,6 +40,15 @@ import {
   formatStockQuantity,
   getAllowedUnits,
 } from '../../src/utils/stock';
+
+interface LineaMovimiento {
+  key: string;
+  productoId: string;
+  cantidadText: string;
+  unidad: UnidadStock;
+  selectorAbierto: boolean;
+  busquedaProducto: string;
+}
 
 const QUICK_WEIGHT_PRESETS: {
   label: string;
@@ -58,100 +72,164 @@ export default function StockMovimientoModal() {
   }>();
   const { theme } = useTheme();
   const { data } = useStockDashboard();
-  const registrarMutation = useRegistrarMovimientoStock();
+  const loteMutation = useRegistrarMovimientosStockLote();
 
   const productos = data?.productos || [];
+  const productosMap = useMemo(() => {
+    const m = new Map<string, ProductoStock>();
+    productos.forEach((p) => m.set(p.id, p));
+    return m;
+  }, [productos]);
 
   const [tipo, setTipo] = useState<TipoMovimientoStock>(
     params.tipo === 'SALIDA' ? 'SALIDA' : 'ENTRADA'
   );
-  const [productoId, setProductoId] = useState<string>(
-    params.productoId || productos[0]?.id || ''
-  );
-  const [cantidadText, setCantidadText] = useState('');
-  const [unidad, setUnidad] = useState<UnidadStock>('kg');
   const [nota, setNota] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [confirmado, setConfirmado] = useState<MovimientoStock | null>(null);
+  const [confirmados, setConfirmados] = useState<MovimientoStock[] | null>(null);
+
+  const crearLineaVacia = (prodId?: string): LineaMovimiento => {
+    const prod =
+      (prodId ? productosMap.get(prodId) : undefined) || productos[0];
+    return {
+      key: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      productoId: prod?.id || '',
+      cantidadText: '',
+      unidad: prod?.tipoMedida === 'UNIDAD' ? 'unidad' : 'kg',
+      selectorAbierto: false,
+      busquedaProducto: '',
+    };
+  };
+
+  const [lineas, setLineas] = useState<LineaMovimiento[]>(() => [
+    crearLineaVacia(params.productoId),
+  ]);
 
   useEffect(() => {
-    if (!productoId && productos.length > 0) {
-      setProductoId(productos[0].id);
+    if (productos.length > 0 && lineas.length === 1 && !lineas[0].productoId) {
+      const prod =
+        (params.productoId ? productosMap.get(params.productoId) : undefined) ||
+        productos[0];
+      setLineas([
+        {
+          ...lineas[0],
+          productoId: prod.id,
+          unidad: prod.tipoMedida === 'UNIDAD' ? 'unidad' : 'kg',
+        },
+      ]);
     }
-  }, [productos, productoId]);
+  }, [productos, params.productoId, productosMap]);
 
-  const productoSeleccionado = useMemo(
-    () => productos.find((p) => p.id === productoId),
-    [productos, productoId]
-  );
-
-  useEffect(() => {
-    if (!productoSeleccionado) return;
-    if (productoSeleccionado.tipoMedida === 'UNIDAD') {
-      setUnidad('unidad');
-    } else if (unidad === 'unidad') {
-      setUnidad('kg');
-    }
-  }, [productoSeleccionado]);
-
-  const cantidadNum = Number(cantidadText.replace(',', '.')) || 0;
-
-  const stockPreview = useMemo(() => {
-    if (!productoSeleccionado || cantidadNum <= 0) return null;
-    return applyStockDelta(
-      productoSeleccionado.stockActual,
-      cantidadNum,
-      unidad,
-      productoSeleccionado.tipoMedida,
-      tipo
+  const updateLinea = (key: string, patch: Partial<LineaMovimiento>) => {
+    setLineas((prev) =>
+      prev.map((l) => (l.key === key ? { ...l, ...patch } : l))
     );
-  }, [productoSeleccionado, cantidadNum, unidad, tipo]);
+  };
 
-  const stockInsuficiente = stockPreview !== null && stockPreview < 0;
+  const selectProductoEnLinea = (key: string, prod: ProductoStock) => {
+    setLineas((prev) =>
+      prev.map((l) => {
+        if (l.key !== key) return l;
+        const unidadValida =
+          prod.tipoMedida === 'UNIDAD'
+            ? 'unidad'
+            : l.unidad === 'unidad'
+            ? 'kg'
+            : l.unidad;
+        return {
+          ...l,
+          productoId: prod.id,
+          unidad: unidadValida,
+          selectorAbierto: false,
+          busquedaProducto: '',
+        };
+      })
+    );
+  };
+
+  const agregarLinea = () => {
+    // Elegir un producto que aún no esté en la lista si hay disponibles
+    const usados = new Set(lineas.map((l) => l.productoId));
+    const siguiente =
+      productos.find((p) => !usados.has(p.id)) || productos[0];
+    setLineas((prev) => [
+      ...prev.map((l) => ({ ...l, selectorAbierto: false })),
+      crearLineaVacia(siguiente?.id),
+    ]);
+  };
+
+  const quitarLinea = (key: string) => {
+    if (lineas.length <= 1) return;
+    setLineas((prev) => prev.filter((l) => l.key !== key));
+  };
+
+  const tieneAlgunErrorStock = useMemo(() => {
+    // Calcular stock proyectado acumulado por producto en la lista
+    const acum = new Map<string, number>();
+    productos.forEach((p) => acum.set(p.id, p.stockActual));
+
+    for (const l of lineas) {
+      const prod = productosMap.get(l.productoId);
+      const cant = Number(l.cantidadText.replace(',', '.')) || 0;
+      if (!prod || cant <= 0) continue;
+      const actual = acum.get(prod.id) ?? prod.stockActual;
+      const sig = applyStockDelta(actual, cant, l.unidad, prod.tipoMedida, tipo);
+      acum.set(prod.id, sig);
+      if (sig < 0) return true;
+    }
+    return false;
+  }, [lineas, productos, productosMap, tipo]);
 
   const handleGuardar = () => {
     setErrorMsg('');
-    if (!productoSeleccionado) {
-      setErrorMsg('Seleccioná un producto.');
-      return;
-    }
-    if (cantidadNum <= 0) {
-      setErrorMsg('Ingresá una cantidad mayor a cero.');
-      return;
-    }
-    if (stockInsuficiente) {
-      setErrorMsg('No hay stock suficiente para esta salida.');
+    if (productos.length === 0) {
+      setErrorMsg('Creá al menos un producto primero.');
       return;
     }
 
-    registrarMutation.mutate(
+    const items = [];
+    for (let i = 0; i < lineas.length; i++) {
+      const l = lineas[i];
+      const prod = productosMap.get(l.productoId);
+      if (!prod) {
+        setErrorMsg(`Seleccioná un producto en la fila ${i + 1}.`);
+        return;
+      }
+      const cant = Number(l.cantidadText.replace(',', '.')) || 0;
+      if (cant <= 0) {
+        setErrorMsg(
+          `Ingresá una cantidad mayor a cero para "${prod.nombre}".`
+        );
+        return;
+      }
+      items.push({
+        productoId: prod.id,
+        cantidad: cant,
+        unidad: l.unidad,
+      });
+    }
+
+    if (tieneAlgunErrorStock) {
+      setErrorMsg('Uno o más productos no tienen stock suficiente para la salida.');
+      return;
+    }
+
+    loteMutation.mutate(
       {
-        productoId: productoSeleccionado.id,
         tipo,
-        cantidad: cantidadNum,
-        unidad,
         nota: nota.trim() || undefined,
+        items,
       },
       {
-        onSuccess: (mov) => {
-          setConfirmado(mov);
-        },
-        onError: (err) => {
-          setErrorMsg(err instanceof Error ? err.message : String(err));
-        },
+        onSuccess: (movs) => setConfirmados(movs),
+        onError: (err) =>
+          setErrorMsg(err instanceof Error ? err.message : String(err)),
       }
     );
   };
 
-  const allowedUnits = productoSeleccionado
-    ? getAllowedUnits(productoSeleccionado.tipoMedida)
-    : (['unidad'] as UnidadStock[]);
-
-  if (confirmado) {
-    const esEntrada = confirmado.tipo === 'ENTRADA';
-    const tipoMedida =
-      productoSeleccionado?.tipoMedida ||
-      (confirmado.unidad === 'unidad' ? 'UNIDAD' : 'PESO');
+  if (confirmados) {
+    const esEntrada = tipo === 'ENTRADA';
     return (
       <View style={[styles.screen, { backgroundColor: theme.background }]}>
         <View style={styles.successContainer}>
@@ -166,29 +244,63 @@ export default function StockMovimientoModal() {
             ]}
           >
             <CheckCircle2
-              size={48}
+              size={46}
               color={esEntrada ? theme.success : theme.primary}
             />
           </View>
           <Text style={[styles.successTitle, { color: theme.textPrimary }]}>
-            {esEntrada ? '¡Entrada registrada!' : '¡Salida registrada!'}
+            {esEntrada
+              ? confirmados.length > 1
+                ? `¡${confirmados.length} entradas registradas!`
+                : '¡Entrada registrada!'
+              : confirmados.length > 1
+              ? `¡${confirmados.length} salidas registradas!`
+              : '¡Salida registrada!'}
           </Text>
-          <Text style={[styles.successSub, { color: theme.textSecondary }]}>
-            {confirmado.productoNombre}: {esEntrada ? '+' : '-'}
-            {formatMovementQuantity(confirmado.cantidad, confirmado.unidad)}
-          </Text>
+
           <View
             style={[
-              styles.successStockPill,
+              styles.successListCard,
               { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
-            <Text style={[styles.previewLabel, { color: theme.textMuted }]}>
-              NUEVO STOCK DISPONIBLE
-            </Text>
-            <Text style={[styles.successStockValue, { color: theme.primary }]}>
-              {formatStockQuantity(confirmado.stockResultante, tipoMedida)}
-            </Text>
+            {confirmados.map((m) => {
+              const tipoMed =
+                productosMap.get(m.productoId)?.tipoMedida ||
+                (m.unidad === 'unidad' ? 'UNIDAD' : 'PESO');
+              return (
+                <View key={m.id} style={styles.successListRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        styles.successItemName,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
+                      {m.productoNombre}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.successItemStock,
+                        { color: theme.textMuted },
+                      ]}
+                    >
+                      Nuevo stock:{' '}
+                      {formatStockQuantity(m.stockResultante, tipoMed)}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.successItemQty,
+                      { color: esEntrada ? theme.success : theme.danger },
+                    ]}
+                  >
+                    {esEntrada ? '+' : '-'}
+                    {formatMovementQuantity(m.cantidad, m.unidad)}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
 
           <View style={styles.successActions}>
@@ -204,8 +316,8 @@ export default function StockMovimientoModal() {
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => {
-                setConfirmado(null);
-                setCantidadText('');
+                setConfirmados(null);
+                setLineas([crearLineaVacia(params.productoId)]);
                 setNota('');
                 setErrorMsg('');
               }}
@@ -220,7 +332,7 @@ export default function StockMovimientoModal() {
               <Text
                 style={[styles.secondaryBtnText, { color: theme.textPrimary }]}
               >
-                Registrar otro movimiento
+                Cargar otra lista
               </Text>
             </TouchableOpacity>
           </View>
@@ -242,7 +354,7 @@ export default function StockMovimientoModal() {
             {tipo === 'ENTRADA' ? 'Registrar Entrada' : 'Registrar Salida'}
           </Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
-            Elegí qué entra o sale y la cantidad
+            Cargá uno o varios productos en lista como una nota
           </Text>
         </View>
         <TouchableOpacity
@@ -253,7 +365,11 @@ export default function StockMovimientoModal() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* 1. TIPO */}
         <Text style={[styles.stepLabel, { color: theme.textSecondary }]}>
           1. ¿ENTRADA O SALIDA?
         </Text>
@@ -310,233 +426,382 @@ export default function StockMovimientoModal() {
           </TouchableOpacity>
         </View>
 
-        <Text style={[styles.stepLabel, { color: theme.textSecondary }]}>
-          2. PRODUCTO
-        </Text>
+        {/* 2. LISTA DE PRODUCTOS */}
+        <View style={styles.listHeaderRow}>
+          <Text style={[styles.stepLabel, { color: theme.textSecondary }]}>
+            2. LISTA DE MERCADERÍA ({lineas.length})
+          </Text>
+        </View>
+
         {productos.length === 0 ? (
           <Text style={[styles.helperText, { color: theme.textMuted }]}>
             Todavía no hay productos. Creá uno primero desde el Dashboard.
           </Text>
         ) : (
-          <View style={styles.productList}>
-            {productos.map((p) => {
-              const selected = p.id === productoId;
+          <View style={styles.linesContainer}>
+            {lineas.map((linea, idx) => {
+              const prod = productosMap.get(linea.productoId);
+              const allowedUnits = prod
+                ? getAllowedUnits(prod.tipoMedida)
+                : (['unidad'] as UnidadStock[]);
+              const cantNum = Number(linea.cantidadText.replace(',', '.')) || 0;
+              const preview =
+                prod && cantNum > 0
+                  ? applyStockDelta(
+                      prod.stockActual,
+                      cantNum,
+                      linea.unidad,
+                      prod.tipoMedida,
+                      tipo
+                    )
+                  : null;
+              const insuficiente = preview !== null && preview < 0;
+
+              const q = linea.busquedaProducto.trim().toLowerCase();
+              const productosFiltrados = q
+                ? productos.filter((p) => p.nombre.toLowerCase().includes(q))
+                : productos;
+
               return (
-                <TouchableOpacity
-                  key={p.id}
-                  onPress={() => setProductoId(p.id)}
+                <View
+                  key={linea.key}
                   style={[
-                    styles.productChip,
+                    styles.lineCard,
                     {
-                      backgroundColor: selected
-                        ? theme.primarySoft
-                        : theme.surface,
-                      borderColor: selected ? theme.primary : theme.border,
+                      backgroundColor: theme.surface,
+                      borderColor: insuficiente ? theme.danger : theme.border,
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.productChipName,
-                      {
-                        color: selected ? theme.primary : theme.textPrimary,
-                      },
-                    ]}
-                  >
-                    {p.nombre}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.productChipStock,
-                      { color: theme.textSecondary },
-                    ]}
-                  >
-                    Stock: {formatStockQuantity(p.stockActual, p.tipoMedida)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-
-        <Text style={[styles.stepLabel, { color: theme.textSecondary }]}>
-          3. CANTIDAD Y UNIDAD
-        </Text>
-        <View style={styles.qtyRow}>
-          <TextInput
-            value={cantidadText}
-            onChangeText={setCantidadText}
-            keyboardType="decimal-pad"
-            placeholder="0"
-            placeholderTextColor={theme.textMuted}
-            style={[
-              styles.qtyInput,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.borderStrong,
-                color: theme.textPrimary,
-              },
-            ]}
-          />
-
-          <View style={styles.unitGroup}>
-            {allowedUnits.map((u) => {
-              const active = unidad === u;
-              return (
-                <TouchableOpacity
-                  key={u}
-                  onPress={() => setUnidad(u)}
-                  style={[
-                    styles.unitBtn,
-                    {
-                      backgroundColor: active ? theme.primary : theme.surface,
-                      borderColor: active ? theme.primary : theme.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.unitBtnText,
-                      { color: active ? '#FFFFFF' : theme.textPrimary },
-                    ]}
-                  >
-                    {u}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {productoSeleccionado && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.presetsRow}
-          >
-            {productoSeleccionado.tipoMedida === 'PESO'
-              ? QUICK_WEIGHT_PRESETS.map((preset) => (
-                  <TouchableOpacity
-                    key={preset.label}
-                    onPress={() => {
-                      setCantidadText(String(preset.cantidad));
-                      setUnidad(preset.unidad);
-                    }}
-                    style={[
-                      styles.presetChip,
-                      {
-                        backgroundColor: theme.surfaceMuted,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                  >
+                  {/* Fila superior: Producto + Cantidad + Unidad + Eliminar */}
+                  <View style={styles.lineTopRow}>
                     <Text
+                      style={[styles.lineIndex, { color: theme.textMuted }]}
+                    >
+                      #{idx + 1}
+                    </Text>
+
+                    {/* Selector de producto */}
+                    <TouchableOpacity
+                      onPress={() =>
+                        updateLinea(linea.key, {
+                          selectorAbierto: !linea.selectorAbierto,
+                        })
+                      }
                       style={[
-                        styles.presetText,
-                        { color: theme.textPrimary },
+                        styles.productSelectBtn,
+                        {
+                          backgroundColor: theme.surfaceMuted,
+                          borderColor: theme.border,
+                        },
                       ]}
                     >
-                      {preset.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))
-              : QUICK_UNIT_PRESETS.map((num) => (
-                  <TouchableOpacity
-                    key={num}
-                    onPress={() => {
-                      setCantidadText(String(num));
-                      setUnidad('unidad');
-                    }}
-                    style={[
-                      styles.presetChip,
-                      {
-                        backgroundColor: theme.surfaceMuted,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                  >
-                    <Text
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.productSelectName,
+                            { color: theme.textPrimary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {prod ? prod.nombre : 'Elegir producto'}
+                        </Text>
+                        {prod && (
+                          <Text
+                            style={[
+                              styles.productSelectStock,
+                              { color: theme.textMuted },
+                            ]}
+                          >
+                            Hay{' '}
+                            {formatStockQuantity(
+                              prod.stockActual,
+                              prod.tipoMedida
+                            )}
+                          </Text>
+                        )}
+                      </View>
+                      <ChevronDown size={16} color={theme.textSecondary} />
+                    </TouchableOpacity>
+
+                    {/* Cantidad */}
+                    <TextInput
+                      value={linea.cantidadText}
+                      onChangeText={(txt) =>
+                        updateLinea(linea.key, { cantidadText: txt })
+                      }
+                      keyboardType="decimal-pad"
+                      placeholder="0"
+                      placeholderTextColor={theme.textMuted}
                       style={[
-                        styles.presetText,
-                        { color: theme.textPrimary },
+                        styles.lineQtyInput,
+                        {
+                          backgroundColor: theme.background,
+                          borderColor: theme.borderStrong,
+                          color: theme.textPrimary,
+                        },
                       ]}
-                    >
-                      {num} {num === 1 ? 'unidad' : 'unidades'}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-          </ScrollView>
-        )}
+                    />
 
-        {productoSeleccionado && (
-          <View
-            style={[
-              styles.previewCard,
-              {
-                backgroundColor: stockInsuficiente
-                  ? theme.dangerSoft
-                  : theme.surface,
-                borderColor: stockInsuficiente ? theme.danger : theme.border,
-              },
-            ]}
-          >
-            <View style={styles.previewSide}>
-              <Text style={[styles.previewLabel, { color: theme.textMuted }]}>
-                ACTUAL
-              </Text>
-              <Text
-                style={[styles.previewNumber, { color: theme.textPrimary }]}
-              >
-                {formatStockQuantity(
-                  productoSeleccionado.stockActual,
-                  productoSeleccionado.tipoMedida
-                )}
-              </Text>
-            </View>
+                    {/* Unidad */}
+                    <View style={styles.lineUnitGroup}>
+                      {allowedUnits.map((u) => {
+                        const active = linea.unidad === u;
+                        return (
+                          <TouchableOpacity
+                            key={u}
+                            onPress={() =>
+                              updateLinea(linea.key, { unidad: u })
+                            }
+                            style={[
+                              styles.lineUnitBtn,
+                              {
+                                backgroundColor: active
+                                  ? theme.primary
+                                  : theme.background,
+                                borderColor: active
+                                  ? theme.primary
+                                  : theme.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.lineUnitText,
+                                {
+                                  color: active ? '#FFFFFF' : theme.textPrimary,
+                                },
+                              ]}
+                            >
+                              {u === 'unidad' ? 'u' : u}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
 
-            <ArrowRight
-              size={20}
-              color={stockInsuficiente ? theme.danger : theme.textMuted}
-            />
-
-            <View style={styles.previewSide}>
-              <Text style={[styles.previewLabel, { color: theme.textMuted }]}>
-                QUEDARÁ EN
-              </Text>
-              <Text
-                style={[
-                  styles.previewNumber,
-                  {
-                    color: stockInsuficiente
-                      ? theme.danger
-                      : stockPreview !== null
-                      ? tipo === 'ENTRADA'
-                        ? theme.success
-                        : theme.primary
-                      : theme.textMuted,
-                  },
-                ]}
-              >
-                {stockPreview === null
-                  ? '—'
-                  : stockInsuficiente
-                  ? 'Insuficiente'
-                  : formatStockQuantity(
-                      stockPreview,
-                      productoSeleccionado.tipoMedida
+                    {lineas.length > 1 && (
+                      <TouchableOpacity
+                        onPress={() => quitarLinea(linea.key)}
+                        style={[
+                          styles.removeLineBtn,
+                          { backgroundColor: theme.dangerSoft },
+                        ]}
+                        accessibilityLabel="Quitar fila"
+                      >
+                        <Trash2 size={15} color={theme.danger} />
+                      </TouchableOpacity>
                     )}
+                  </View>
+
+                  {/* Buscador desplegable de producto dentro de la fila */}
+                  {linea.selectorAbierto && (
+                    <View
+                      style={[
+                        styles.dropdownBox,
+                        {
+                          backgroundColor: theme.background,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.dropdownSearch,
+                          {
+                            backgroundColor: theme.surface,
+                            borderColor: theme.border,
+                          },
+                        ]}
+                      >
+                        <Search size={14} color={theme.textMuted} />
+                        <TextInput
+                          value={linea.busquedaProducto}
+                          onChangeText={(txt) =>
+                            updateLinea(linea.key, { busquedaProducto: txt })
+                          }
+                          placeholder="Buscar producto..."
+                          placeholderTextColor={theme.textMuted}
+                          style={[
+                            styles.dropdownSearchInput,
+                            { color: theme.textPrimary },
+                          ]}
+                        />
+                      </View>
+
+                      <View style={styles.dropdownList}>
+                        {productosFiltrados.map((p) => {
+                          const isSel = p.id === linea.productoId;
+                          return (
+                            <TouchableOpacity
+                              key={p.id}
+                              onPress={() => selectProductoEnLinea(linea.key, p)}
+                              style={[
+                                styles.dropdownItem,
+                                isSel && {
+                                  backgroundColor: theme.primarySoft,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.dropdownItemName,
+                                  {
+                                    color: isSel
+                                      ? theme.primary
+                                      : theme.textPrimary,
+                                  },
+                                ]}
+                              >
+                                {p.nombre}
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.dropdownItemStock,
+                                  { color: theme.textSecondary },
+                                ]}
+                              >
+                                {formatStockQuantity(
+                                  p.stockActual,
+                                  p.tipoMedida
+                                )}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  {/* Atajos rápidos si es 1 fila + Vista previa del resultado */}
+                  {lineas.length === 1 && prod && (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.presetsRow}
+                    >
+                      {prod.tipoMedida === 'PESO'
+                        ? QUICK_WEIGHT_PRESETS.map((preset) => (
+                            <TouchableOpacity
+                              key={preset.label}
+                              onPress={() =>
+                                updateLinea(linea.key, {
+                                  cantidadText: String(preset.cantidad),
+                                  unidad: preset.unidad,
+                                })
+                              }
+                              style={[
+                                styles.presetChip,
+                                {
+                                  backgroundColor: theme.surfaceMuted,
+                                  borderColor: theme.border,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.presetText,
+                                  { color: theme.textPrimary },
+                                ]}
+                              >
+                                {preset.label}
+                              </Text>
+                            </TouchableOpacity>
+                          ))
+                        : QUICK_UNIT_PRESETS.map((num) => (
+                            <TouchableOpacity
+                              key={num}
+                              onPress={() =>
+                                updateLinea(linea.key, {
+                                  cantidadText: String(num),
+                                  unidad: 'unidad',
+                                })
+                              }
+                              style={[
+                                styles.presetChip,
+                                {
+                                  backgroundColor: theme.surfaceMuted,
+                                  borderColor: theme.border,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.presetText,
+                                  { color: theme.textPrimary },
+                                ]}
+                              >
+                                {num} u
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                    </ScrollView>
+                  )}
+
+                  {prod && preview !== null && (
+                    <View style={styles.linePreviewRow}>
+                      <Text
+                        style={[
+                          styles.linePreviewText,
+                          { color: theme.textMuted },
+                        ]}
+                      >
+                        {formatStockQuantity(prod.stockActual, prod.tipoMedida)}
+                      </Text>
+                      <ArrowRight
+                        size={13}
+                        color={insuficiente ? theme.danger : theme.textMuted}
+                      />
+                      <Text
+                        style={[
+                          styles.linePreviewResult,
+                          {
+                            color: insuficiente
+                              ? theme.danger
+                              : tipo === 'ENTRADA'
+                              ? theme.success
+                              : theme.primary,
+                          },
+                        ]}
+                      >
+                        {insuficiente
+                          ? 'Stock insuficiente'
+                          : formatStockQuantity(preview, prod.tipoMedida)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+
+            {/* Botón para agregar otra línea debajo */}
+            <TouchableOpacity
+              onPress={agregarLinea}
+              activeOpacity={0.8}
+              style={[
+                styles.addLineBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.primary,
+                },
+              ]}
+            >
+              <Plus size={17} color={theme.primary} />
+              <Text style={[styles.addLineText, { color: theme.primary }]}>
+                Agregar otro producto a la lista
               </Text>
-            </View>
+            </TouchableOpacity>
           </View>
         )}
 
+        {/* 3. NOTA OPCIONAL */}
         <Text style={[styles.stepLabel, { color: theme.textSecondary }]}>
-          NOTA OPCIONAL
+          3. NOTA / BOLETA (OPCIONAL)
         </Text>
         <TextInput
           value={nota}
           onChangeText={setNota}
-          placeholder="Ej: Compra proveedor, venta fraccionada..."
+          placeholder="Ej: Nota proveedor #124, venta mostrador..."
           placeholderTextColor={theme.textMuted}
           style={[
             styles.textInput,
@@ -567,24 +832,25 @@ export default function StockMovimientoModal() {
 
         <TouchableOpacity
           onPress={handleGuardar}
-          disabled={registrarMutation.isPending || stockInsuficiente}
+          disabled={loteMutation.isPending || tieneAlgunErrorStock}
           style={[
             styles.submitBtn,
             {
               backgroundColor:
                 tipo === 'ENTRADA' ? theme.success : theme.danger,
               opacity:
-                registrarMutation.isPending || stockInsuficiente ? 0.55 : 1,
+                loteMutation.isPending || tieneAlgunErrorStock ? 0.55 : 1,
             },
           ]}
         >
-          {registrarMutation.isPending ? (
+          {loteMutation.isPending ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
             <>
               <Check size={20} color="#FFFFFF" />
               <Text style={styles.submitBtnText}>
                 Confirmar {tipo === 'ENTRADA' ? 'Entrada' : 'Salida'}
+                {lineas.length > 1 ? ` (${lineas.length} productos)` : ''}
               </Text>
             </>
           )}
@@ -610,10 +876,10 @@ const styles = StyleSheet.create({
   content: {
     padding: SPACING.lg,
     gap: 12,
-    maxWidth: 600,
+    maxWidth: 740,
     width: '100%',
     alignSelf: 'center',
-    paddingBottom: 40,
+    paddingBottom: 50,
   },
   stepLabel: {
     fontSize: 11,
@@ -628,62 +894,125 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 15,
+    paddingVertical: 14,
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
   },
   typeBtnText: { fontSize: 15, fontWeight: '900' },
-  productList: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  productChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    gap: 2,
+  listHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  productChipName: { fontSize: 14, fontWeight: '800' },
-  productChipStock: { fontSize: 11, fontWeight: '600' },
-  qtyRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
-  qtyInput: {
+  linesContainer: { gap: 10 },
+  lineCard: {
+    padding: 12,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    gap: 10,
+  },
+  lineTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  lineIndex: {
+    fontSize: 12,
+    fontWeight: '800',
+    width: 22,
+  },
+  productSelectBtn: {
     flex: 1,
-    fontSize: 30,
+    minWidth: 160,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  productSelectName: { fontSize: 14, fontWeight: '800' },
+  productSelectStock: { fontSize: 11, fontWeight: '600' },
+  lineQtyInput: {
+    width: 86,
+    fontSize: 18,
     fontWeight: '900',
     textAlign: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 9,
     borderRadius: RADIUS.md,
     borderWidth: 1.5,
   },
-  unitGroup: { flexDirection: 'row', gap: 6 },
-  unitBtn: {
-    paddingHorizontal: 18,
-    paddingVertical: 18,
+  lineUnitGroup: { flexDirection: 'row', gap: 4 },
+  lineUnitBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 11,
     borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    minWidth: 64,
+    borderWidth: 1,
+    minWidth: 42,
     alignItems: 'center',
   },
-  unitBtnText: { fontSize: 15, fontWeight: '900' },
-  presetsRow: { gap: 8, paddingVertical: 2 },
-  presetChip: {
-    paddingHorizontal: 12,
+  lineUnitText: { fontSize: 13, fontWeight: '800' },
+  removeLineBtn: {
+    padding: 10,
+    borderRadius: RADIUS.md,
+  },
+  dropdownBox: {
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    padding: 8,
+    gap: 6,
+  },
+  dropdownSearch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
     paddingVertical: 7,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  dropdownSearchInput: { flex: 1, fontSize: 13, padding: 0 },
+  dropdownList: { maxHeight: 170, gap: 3 },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: RADIUS.sm,
+  },
+  dropdownItemName: { fontSize: 13, fontWeight: '700' },
+  dropdownItemStock: { fontSize: 12, fontWeight: '600' },
+  presetsRow: { gap: 6 },
+  presetChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: RADIUS.full,
     borderWidth: 1,
   },
   presetText: { fontSize: 12, fontWeight: '700' },
-  previewCard: {
+  linePreviewRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    padding: 14,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    marginTop: 4,
+    gap: 6,
+    paddingLeft: 30,
   },
-  previewSide: { alignItems: 'center', gap: 2 },
-  previewLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
-  previewNumber: { fontSize: 20, fontWeight: '900' },
+  linePreviewText: { fontSize: 12, fontWeight: '600' },
+  linePreviewResult: { fontSize: 12, fontWeight: '800' },
+  addLineBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+  },
+  addLineText: { fontSize: 13, fontWeight: '800' },
   textInput: {
     fontSize: 14,
     paddingHorizontal: 14,
@@ -701,43 +1030,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   errorText: { fontSize: 13, fontWeight: '700', flex: 1 },
-  successContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.xxl,
-    gap: 14,
-    maxWidth: 460,
-    width: '100%',
-    alignSelf: 'center',
-  },
-  successIconCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  successTitle: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
-  successSub: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  successStockPill: {
-    paddingHorizontal: 22,
-    paddingVertical: 14,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    alignItems: 'center',
-    gap: 4,
-    width: '100%',
-  },
-  successStockValue: { fontSize: 28, fontWeight: '900' },
-  successActions: { width: '100%', gap: 10, marginTop: 8 },
-  secondaryBtn: {
-    paddingVertical: 14,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  secondaryBtnText: { fontSize: 14, fontWeight: '800' },
   submitBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -745,7 +1037,49 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 16,
     borderRadius: RADIUS.md,
-    marginTop: 6,
+    marginTop: 4,
   },
   submitBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '900' },
+  successContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.xxl,
+    gap: 14,
+    maxWidth: 500,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  successIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successTitle: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
+  successListCard: {
+    width: '100%',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  successListRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  successItemName: { fontSize: 14, fontWeight: '800' },
+  successItemStock: { fontSize: 12, fontWeight: '600' },
+  successItemQty: { fontSize: 16, fontWeight: '900' },
+  successActions: { width: '100%', gap: 10, marginTop: 6 },
+  secondaryBtn: {
+    paddingVertical: 14,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  secondaryBtnText: { fontSize: 14, fontWeight: '800' },
 });

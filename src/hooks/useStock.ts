@@ -4,11 +4,13 @@ import {
   crearProductoStock,
   fetchStockDashboard,
   registrarMovimientoStock,
+  registrarMovimientosStockLote,
 } from '../services/stockApi';
 import {
   AnularMovimientoStockInput,
   CrearProductoStockInput,
   RegistrarMovimientoStockInput,
+  RegistrarMovimientosStockLoteInput,
 } from '../types/stock';
 
 export const STOCK_QUERY_KEY = ['stock-dashboard'] as const;
@@ -35,6 +37,17 @@ export function useRegistrarMovimientoStock() {
   return useMutation({
     mutationFn: (input: RegistrarMovimientoStockInput) =>
       registrarMovimientoStock(input),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: STOCK_QUERY_KEY });
+    },
+  });
+}
+
+export function useRegistrarMovimientosStockLote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RegistrarMovimientosStockLoteInput) =>
+      registrarMovimientosStockLote(input),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: STOCK_QUERY_KEY });
     },

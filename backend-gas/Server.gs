@@ -92,6 +92,9 @@ function doPost(e) {
       case 'anularMovimientoStock':
         result = anularMovimientoStockAtomico(body.payload);
         break;
+      case 'registrarMovimientosStockLote':
+        result = registrarMovimientosStockLoteAtomico(body.payload);
+        break;
       default:
         throw new Error('Acción POST no reconocida: ' + action);
     }

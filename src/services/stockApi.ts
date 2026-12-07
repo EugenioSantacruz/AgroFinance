@@ -7,6 +7,7 @@ import {
   MovimientoStock,
   ProductoStock,
   RegistrarMovimientoStockInput,
+  RegistrarMovimientosStockLoteInput,
   ResumenStock,
   StockDashboardPayload,
 } from '../types/stock';
@@ -433,4 +434,96 @@ export async function anularMovimientoStock(
   });
 
   return { ok: true, movimientoId: mov.id };
+}
+
+export async function registrarMovimientosStockLote(
+  input: RegistrarMovimientosStockLoteInput
+): Promise<MovimientoStock[]> {
+  if (!input.items || input.items.length === 0) {
+    throw new Error('Agregá al menos un producto a la lista.');
+  }
+
+  const gasUrl = APP_CONFIG.GAS_URL.trim();
+  if (gasUrl) {
+    const res = await fetch(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'registrarMovimientosStockLote',
+        payload: input,
+      }),
+    });
+    return parseGasResponse<MovimientoStock[]>(res);
+  }
+
+  const store = await getLocalStockStore();
+  const fecha = input.fecha || getTodayDDMMYYYY();
+  const hora = input.hora || getCurrentTimeHHMM();
+  const baseTs = Date.now();
+
+  const prodMap = new Map<string, ProductoStock>();
+  store.productos.forEach((p) => prodMap.set(p.id, { ...p }));
+
+  const nuevosMovs: MovimientoStock[] = [];
+
+  input.items.forEach((item, idx) => {
+    const prod = prodMap.get(item.productoId);
+    if (!prod) throw new Error('Producto no encontrado.');
+
+    const cantidad = Number(item.cantidad) || 0;
+    if (cantidad <= 0) {
+      throw new Error(`La cantidad para "${prod.nombre}" debe ser mayor a cero.`);
+    }
+
+    const nuevoStock = applyStockDelta(
+      prod.stockActual,
+      cantidad,
+      item.unidad,
+      prod.tipoMedida,
+      input.tipo
+    );
+
+    if (nuevoStock < 0) {
+      throw new Error(`Stock insuficiente para "${prod.nombre}".`);
+    }
+
+    prod.stockActual = nuevoStock;
+    if (input.tipo === 'ENTRADA') {
+      prod.ultimaEntradaFecha = fecha;
+      prod.ultimaEntradaHora = hora;
+      prod.ultimaEntradaCantidad = cantidad;
+      prod.ultimaEntradaUnidad = item.unidad;
+    } else {
+      prod.ultimaSalidaFecha = fecha;
+      prod.ultimaSalidaHora = hora;
+      prod.ultimaSalidaCantidad = cantidad;
+      prod.ultimaSalidaUnidad = item.unidad;
+    }
+
+    nuevosMovs.push({
+      id: `SMOV-${baseTs}-${idx + 1}`,
+      fecha,
+      hora,
+      productoId: prod.id,
+      productoNombre: prod.nombre,
+      tipo: input.tipo,
+      cantidad,
+      unidad: item.unidad,
+      cantidadBase: convertToBaseUnit(cantidad, item.unidad, prod.tipoMedida),
+      stockResultante: nuevoStock,
+      nota: input.nota?.trim() || undefined,
+      anulado: false,
+    });
+  });
+
+  const productosActualizados = store.productos.map(
+    (p) => prodMap.get(p.id) || p
+  );
+
+  await saveLocalStockStore({
+    productos: productosActualizados,
+    movimientos: [...nuevosMovs.slice().reverse(), ...store.movimientos],
+  });
+
+  return nuevosMovs;
 }
