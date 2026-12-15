@@ -21,6 +21,7 @@ import {
   Scale,
   Trash2,
 } from 'lucide-react-native';
+import { HamsterLoader, SkeletonForm } from '../src/components/ui';
 import { RADIUS, SPACING } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
 import { useBreakpoint } from '../src/hooks/useBreakpoint';
@@ -34,7 +35,10 @@ import {
   TipoMedidaStock,
   UnidadStock,
 } from '../src/types/stock';
-import { formatStockQuantity } from '../src/utils/stock';
+import {
+  formatStockQuantity,
+  parseStockQuantityInput,
+} from '../src/utils/stock';
 
 const webNoOutline =
   Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {};
@@ -44,7 +48,7 @@ export default function StockProductoScreen() {
   const params = useLocalSearchParams<{ productoId?: string }>();
   const { theme } = useTheme();
   const { contentMaxWidth } = useBreakpoint();
-  const { data } = useStockDashboard();
+  const { data, isLoading } = useStockDashboard();
   const crearMutation = useCrearProductoStock();
   const editarMutation = useEditarProductoStock();
   const nombreInputRef = useRef<any>(null);
@@ -111,17 +115,22 @@ export default function StockProductoScreen() {
       return;
     }
 
-    const stockNum = Number(stockInicialText.replace(',', '.')) || 0;
-    const stockMinimo = Number(stockMinimoText.replace(',', '.')) || 0;
+    const stockNum = parseStockQuantityInput(stockInicialText);
+    const stockMinimo = parseStockQuantityInput(stockMinimoText);
 
     if (esEdicion && params.productoId) {
+      const stockCambio =
+        productoEditando !== undefined &&
+        Math.abs(stockNum - productoEditando.stockActual) > 0.0001;
+
       editarMutation.mutate(
         {
           productoId: params.productoId,
           nombre: nombre.trim(),
           categoria: categoria.trim() || 'General',
-          stockActual: stockNum,
-          unidadAjuste: unidadInicial,
+          ...(stockCambio
+            ? { stockActual: stockNum, unidadAjuste: unidadInicial }
+            : {}),
           stockMinimo,
         },
         {
@@ -222,18 +231,18 @@ export default function StockProductoScreen() {
 
             <View>
               <Text style={[styles.title, { color: theme.textPrimary }]}>
-                {esEdicion ? 'Editar Producto' : 'Agregar Productos'}
+                {esEdicion ? 'Editar Producto' : 'Alta de Productos'}
               </Text>
               <Text style={[styles.subtitle, { color: theme.textMuted }]}>
                 {esEdicion
-                  ? 'Corregí datos, stock mínimo o ajustá el conteo físico'
+                  ? 'Actualice datos, stock mínimo o ajuste de inventario'
                   : creadosSesion.length > 0
                   ? `${creadosSesion.length} ${
                       creadosSesion.length === 1
-                        ? 'producto agregado'
-                        : 'productos agregados'
-                    } recién`
-                  : 'Cargá uno o varios productos seguidos'}
+                        ? 'producto registrado'
+                        : 'productos registrados'
+                    } en esta sesión`
+                  : 'Registre uno o varios artículos en el catálogo'}
               </Text>
             </View>
           </View>
@@ -262,6 +271,10 @@ export default function StockProductoScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.formContainer}>
+            {esEdicion && isLoading && !productoEditando ? (
+              <SkeletonForm rows={4} />
+            ) : (
+              <>
             {ultimoGuardadoMsg ? (
               <View
                 style={[
@@ -276,7 +289,7 @@ export default function StockProductoScreen() {
                 <Text
                   style={[styles.successBannerText, { color: theme.success }]}
                 >
-                  {ultimoGuardadoMsg}. ¡Listo para cargar el siguiente!
+                  {ultimoGuardadoMsg}. Listo para registrar el siguiente artículo.
                 </Text>
               </View>
             ) : null}
@@ -611,9 +624,20 @@ export default function StockProductoScreen() {
                 ))}
               </View>
             )}
+              </>
+            )}
           </View>
         </ScrollView>
       </View>
+      {isPending && (
+        <HamsterLoader
+          message={
+            esEdicion
+              ? 'Guardando cambios en el catálogo...'
+              : 'Registrando producto en inventario...'
+          }
+        />
+      )}
     </View>
   );
 }

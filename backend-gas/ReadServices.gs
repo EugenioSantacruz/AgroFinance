@@ -330,7 +330,6 @@ function getStockProductos() {
 
 function getStockMovimientos() {
   return stockSheetToObjects(SHEET_NAMES.STOCK_MOVIMIENTOS, SCHEMA.STOCK_MOVIMIENTOS)
-    .filter(function(m) { return String(m.anulado).toUpperCase() !== 'TRUE'; })
     .map(function(m) {
       return {
         id: String(m.id),
@@ -344,7 +343,7 @@ function getStockMovimientos() {
         cantidadBase: Number(m.cantidadBase) || 0,
         stockResultante: Number(m.stockResultante) || 0,
         nota: m.nota ? String(m.nota) : undefined,
-        anulado: false
+        anulado: String(m.anulado).toUpperCase() === 'TRUE'
       };
     })
     .reverse();
@@ -353,8 +352,9 @@ function getStockMovimientos() {
 function getStockDashboard() {
   const productos = getStockProductos();
   const movimientos = getStockMovimientos();
-  const entradas = movimientos.filter(function(m) { return m.tipo === 'ENTRADA'; });
-  const salidas = movimientos.filter(function(m) { return m.tipo === 'SALIDA'; });
+  const activos = movimientos.filter(function(m) { return !m.anulado; });
+  const entradas = activos.filter(function(m) { return m.tipo === 'ENTRADA'; });
+  const salidas = activos.filter(function(m) { return m.tipo === 'SALIDA'; });
   const stockBajo = productos.filter(function(p) { return p.stockMinimo > 0 && p.stockActual <= p.stockMinimo; }).length;
 
   return {

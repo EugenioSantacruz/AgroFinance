@@ -110,6 +110,28 @@ export function isStockBajo(producto: ProductoStock): boolean {
   return producto.stockMinimo > 0 && producto.stockActual <= producto.stockMinimo;
 }
 
+/**
+ * Parsea un número ingresado en formato paraguayo/estándar:
+ * - "1.500"   -> 1500
+ * - "1.500,5" -> 1500.5
+ * - "1,5"     -> 1.5
+ * - "1.5"     -> 1.5
+ */
+export function parseStockQuantityInput(raw: string): number {
+  const clean = String(raw || '').trim().replace(/\s+/g, '');
+  if (!clean) return 0;
+
+  let normalized = clean;
+  if (clean.includes(',')) {
+    normalized = clean.replace(/\./g, '').replace(',', '.');
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(clean)) {
+    normalized = clean.replace(/\./g, '');
+  }
+
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 export function getCurrentTimeHHMM(): string {
   const now = new Date();
   const h = String(now.getHours()).padStart(2, '0');

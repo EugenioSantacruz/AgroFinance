@@ -18,9 +18,12 @@ import { SyncStatus } from './SyncStatus';
 import {
   HamsterLoader,
   SkeletonBox,
+  SkeletonForm,
+  SkeletonKpiStrip,
   SkeletonList,
   SkeletonPillarsGrid,
   SkeletonProgressList,
+  SkeletonTable,
 } from './Skeleton';
 
 export {
@@ -29,9 +32,12 @@ export {
   SyncStatus,
   HamsterLoader,
   SkeletonBox,
+  SkeletonForm,
+  SkeletonKpiStrip,
   SkeletonList,
   SkeletonPillarsGrid,
   SkeletonProgressList,
+  SkeletonTable,
 };
 
 /** Mensaje de error de validación mostrado debajo de un campo. */
@@ -517,7 +523,7 @@ export const EmptyState: React.FC<{
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: 10,
     borderWidth: 1,
     padding: 16,
   },
@@ -529,56 +535,56 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.1,
     flexShrink: 1,
   },
   sectionAction: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     marginLeft: 8,
   },
   ambitoTrack: {
     flexDirection: 'row',
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
-    padding: 4,
-    gap: 4,
+    padding: 3,
+    gap: 3,
   },
   ambitoBtn: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 7,
     paddingHorizontal: 8,
-    borderRadius: 9,
+    borderRadius: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
   ambitoText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    minHeight: 34,
-    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    minHeight: 32,
+    borderRadius: 6,
     borderWidth: 1,
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 13,
-    borderRadius: 14,
+    padding: 12,
+    borderRadius: 8,
     borderWidth: 1,
   },
   listRowCenter: {
@@ -623,22 +629,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   secureButton: {
-    height: 52,
-    borderRadius: 14,
+    height: 46,
+    borderRadius: 8,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 18,
+    gap: 8,
+    paddingHorizontal: 16,
   },
   secureButtonText: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '600',
   },
   amountBox: {
-    borderRadius: 16,
-    borderWidth: 1.5,
-    padding: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: 14,
     gap: 8,
   },
   amountHeaderRow: {

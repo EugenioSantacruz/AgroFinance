@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,10 +19,13 @@ import {
   Package,
   PackagePlus,
   Pencil,
-  Scale,
   Search,
 } from 'lucide-react-native';
-import { SkeletonBox, SyncStatus } from '../../src/components/ui';
+import {
+  SkeletonKpiStrip,
+  SkeletonTable,
+  SyncStatus,
+} from '../../src/components/ui';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
@@ -37,11 +40,15 @@ import {
 type FiltroStock = 'TODOS' | 'PESO' | 'UNIDAD' | 'BAJO';
 type OrdenStock = 'PRIORIDAD' | 'AZ';
 
+const webNoOutline =
+  Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : {};
+
 export default function StockDashboardScreen() {
   const router = useRouter();
   const { theme } = useTheme();
   const { isDesktop, contentMaxWidth } = useBreakpoint();
-  const { data, isLoading, isRefetching, refetch } = useStockDashboard();
+  const { data, isLoading, isError, error, isRefetching, refetch } =
+    useStockDashboard();
 
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState<FiltroStock>('TODOS');
@@ -88,6 +95,7 @@ export default function StockDashboardScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      {/* Top Bar Corporativa */}
       <View
         style={[
           styles.topBar,
@@ -95,31 +103,80 @@ export default function StockDashboardScreen() {
         ]}
       >
         <View style={styles.topBarLeft}>
-          <View style={styles.titleRow}>
-            <View
-              style={[
-                styles.brandDot,
-                { backgroundColor: theme.primarySoft },
-              ]}
-            >
-              <Package size={18} color={theme.primary} />
-            </View>
-            <View>
-              <Text style={[styles.topTitle, { color: theme.textPrimary }]}>
-                Control de Stock
-              </Text>
-              <Text style={[styles.topSubtitle, { color: theme.textMuted }]}>
-                {productos.length}{' '}
-                {productos.length === 1
-                  ? 'producto activo'
-                  : 'productos activos'}
-              </Text>
-            </View>
-          </View>
+          <Text style={[styles.topTitle, { color: theme.textPrimary }]}>
+            Gestión de Inventario
+          </Text>
+          <Text style={[styles.topSubtitle, { color: theme.textMuted }]}>
+            {productos.length}{' '}
+            {productos.length === 1
+              ? 'artículo registrado en depósito'
+              : 'artículos registrados en depósito'}
+          </Text>
         </View>
 
         <View style={styles.topBarRight}>
           <SyncStatus isSyncing={isRefetching} />
+          {isDesktop && (
+            <>
+              <TouchableOpacity
+                onPress={() => router.push('/stock-producto' as never)}
+                activeOpacity={0.8}
+                style={[
+                  styles.headerOutlineBtn,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderStrong,
+                  },
+                ]}
+              >
+                <PackagePlus size={15} color={theme.textPrimary} />
+                <Text
+                  style={[
+                    styles.headerOutlineBtnText,
+                    { color: theme.textPrimary },
+                  ]}
+                >
+                  Nuevo Producto
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => abrirMovimiento(undefined, 'SALIDA')}
+                activeOpacity={0.8}
+                style={[
+                  styles.headerOutlineBtn,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderStrong,
+                  },
+                ]}
+              >
+                <ArrowUpRight size={15} color={theme.danger} />
+                <Text
+                  style={[
+                    styles.headerOutlineBtnText,
+                    { color: theme.textPrimary },
+                  ]}
+                >
+                  Registrar Egreso
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => abrirMovimiento(undefined, 'ENTRADA')}
+                activeOpacity={0.85}
+                style={[
+                  styles.headerPrimaryBtn,
+                  { backgroundColor: theme.primary },
+                ]}
+              >
+                <ArrowDownLeft size={15} color="#FFFFFF" />
+                <Text style={styles.headerPrimaryBtnText}>
+                  Registrar Ingreso
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       </View>
 
@@ -137,65 +194,141 @@ export default function StockDashboardScreen() {
           />
         }
       >
-        {/* 1. ACCIONES PROTAGONISTAS: Entrada / Salida (50% / 50%) */}
-        <View style={styles.heroActionsRow}>
-          <TouchableOpacity
-            onPress={() => abrirMovimiento(undefined, 'ENTRADA')}
-            activeOpacity={0.86}
-            style={[styles.heroActionBtn, { backgroundColor: theme.success }]}
-          >
-            <View style={styles.heroActionIconBox}>
-              <ArrowDownLeft size={22} color={theme.success} strokeWidth={2.5} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroActionTitle}>+ Registrar Entrada</Text>
-              <Text style={styles.heroActionSub}>Sumar mercadería</Text>
-            </View>
-          </TouchableOpacity>
+        {/* Acciones rápidas en Mobile */}
+        {!isDesktop && (
+          <View style={styles.mobileActionsRow}>
+            <TouchableOpacity
+              onPress={() => abrirMovimiento(undefined, 'ENTRADA')}
+              activeOpacity={0.85}
+              style={[
+                styles.mobilePrimaryBtn,
+                { backgroundColor: theme.primary },
+              ]}
+            >
+              <ArrowDownLeft size={16} color="#FFFFFF" />
+              <Text style={styles.mobilePrimaryBtnText}>Registrar Ingreso</Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => abrirMovimiento(undefined, 'SALIDA')}
-            activeOpacity={0.86}
-            style={[styles.heroActionBtn, { backgroundColor: theme.danger }]}
-          >
-            <View style={styles.heroActionIconBox}>
-              <ArrowUpRight size={22} color={theme.danger} strokeWidth={2.5} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroActionTitle}>- Registrar Salida</Text>
-              <Text style={styles.heroActionSub}>Descontar venta / uso</Text>
-            </View>
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              onPress={() => abrirMovimiento(undefined, 'SALIDA')}
+              activeOpacity={0.85}
+              style={[
+                styles.mobileOutlineBtn,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.borderStrong,
+                },
+              ]}
+            >
+              <ArrowUpRight size={16} color={theme.danger} />
+              <Text
+                style={[
+                  styles.mobileOutlineBtnText,
+                  { color: theme.textPrimary },
+                ]}
+              >
+                Registrar Egreso
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
-        {/* 2. RESUMEN DE ÚLTIMOS MOVIMIENTOS Y ALERTAS */}
+        {/* Aviso de error de conexión */}
+        {isError && (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: theme.dangerSoft,
+                borderColor: theme.danger,
+              },
+            ]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.errorBannerTitle, { color: theme.danger }]}>
+                No se pudo sincronizar con el servidor
+              </Text>
+              <Text style={[styles.errorBannerSub, { color: theme.textSecondary }]}>
+                {error instanceof Error
+                  ? error.message
+                  : 'Verifique su conexión a internet e intente nuevamente.'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => refetch()}
+              style={[styles.retryBtn, { borderColor: theme.danger }]}
+            >
+              <Text style={[styles.retryBtnText, { color: theme.danger }]}>
+                Reintentar
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* KPI Strip Sobria */}
+        {isLoading ? (
+          <SkeletonKpiStrip count={4} isDesktop={isDesktop} />
+        ) : (
         <View
           style={[
-            styles.summaryGrid,
+            styles.kpiGrid,
             !isDesktop && { flexDirection: 'column' },
           ]}
         >
           <View
             style={[
-              styles.summaryCard,
+              styles.kpiCard,
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
-                borderLeftColor: theme.success,
-                borderLeftWidth: 4,
               },
             ]}
           >
-            <View style={styles.summaryHeader}>
-              <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
-                ÚLTIMA ENTRADA
+            <View style={styles.kpiHeader}>
+              <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
+                CATÁLOGO ACTIVO
               </Text>
-              <ArrowDownLeft size={15} color={theme.success} />
+              <Package size={14} color={theme.textMuted} />
+            </View>
+            <Text
+              style={[
+                styles.kpiValue,
+                styles.tabularNums,
+                { color: theme.textPrimary },
+              ]}
+            >
+              {productos.length}
+            </Text>
+            <Text style={[styles.kpiMeta, { color: theme.textSecondary }]}>
+              {productos.length === 1
+                ? 'Producto con seguimiento'
+                : 'Productos con seguimiento'}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.kpiCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.kpiHeader}>
+              <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
+                ÚLTIMO INGRESO
+              </Text>
+              <ArrowDownLeft size={14} color={theme.success} />
             </View>
             {resumen?.ultimaEntrada ? (
               <>
                 <Text
-                  style={[styles.summaryBigValue, { color: theme.success }]}
+                  style={[
+                    styles.kpiValue,
+                    styles.tabularNums,
+                    { color: theme.textPrimary },
+                  ]}
                   numberOfLines={1}
                 >
                   +
@@ -205,43 +338,48 @@ export default function StockDashboardScreen() {
                   )}
                 </Text>
                 <Text
-                  style={[styles.summaryDetail, { color: theme.textPrimary }]}
+                  style={[styles.kpiMeta, { color: theme.textSecondary }]}
                   numberOfLines={1}
                 >
-                  {resumen.ultimaEntrada.productoNombre}
-                </Text>
-                <Text style={[styles.summaryTime, { color: theme.textMuted }]}>
-                  {resumen.ultimaEntrada.fecha} · {resumen.ultimaEntrada.hora}
+                  {resumen.ultimaEntrada.productoNombre} ·{' '}
+                  {resumen.ultimaEntrada.fecha}
                 </Text>
               </>
             ) : (
-              <Text style={[styles.summaryEmpty, { color: theme.textMuted }]}>
-                Sin entradas aún
-              </Text>
+              <>
+                <Text style={[styles.kpiValue, { color: theme.textMuted }]}>
+                  —
+                </Text>
+                <Text style={[styles.kpiMeta, { color: theme.textMuted }]}>
+                  Sin ingresos registrados
+                </Text>
+              </>
             )}
           </View>
 
           <View
             style={[
-              styles.summaryCard,
+              styles.kpiCard,
               {
                 backgroundColor: theme.surface,
                 borderColor: theme.border,
-                borderLeftColor: theme.danger,
-                borderLeftWidth: 4,
               },
             ]}
           >
-            <View style={styles.summaryHeader}>
-              <Text style={[styles.summaryLabel, { color: theme.textMuted }]}>
-                ÚLTIMA SALIDA
+            <View style={styles.kpiHeader}>
+              <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
+                ÚLTIMO EGRESO
               </Text>
-              <ArrowUpRight size={15} color={theme.danger} />
+              <ArrowUpRight size={14} color={theme.danger} />
             </View>
             {resumen?.ultimaSalida ? (
               <>
                 <Text
-                  style={[styles.summaryBigValue, { color: theme.danger }]}
+                  style={[
+                    styles.kpiValue,
+                    styles.tabularNums,
+                    { color: theme.textPrimary },
+                  ]}
                   numberOfLines={1}
                 >
                   -
@@ -251,233 +389,213 @@ export default function StockDashboardScreen() {
                   )}
                 </Text>
                 <Text
-                  style={[styles.summaryDetail, { color: theme.textPrimary }]}
+                  style={[styles.kpiMeta, { color: theme.textSecondary }]}
                   numberOfLines={1}
                 >
-                  {resumen.ultimaSalida.productoNombre}
-                </Text>
-                <Text style={[styles.summaryTime, { color: theme.textMuted }]}>
-                  {resumen.ultimaSalida.fecha} · {resumen.ultimaSalida.hora}
+                  {resumen.ultimaSalida.productoNombre} ·{' '}
+                  {resumen.ultimaSalida.fecha}
                 </Text>
               </>
             ) : (
-              <Text style={[styles.summaryEmpty, { color: theme.textMuted }]}>
-                Sin salidas aún
-              </Text>
+              <>
+                <Text style={[styles.kpiValue, { color: theme.textMuted }]}>
+                  —
+                </Text>
+                <Text style={[styles.kpiMeta, { color: theme.textMuted }]}>
+                  Sin egresos registrados
+                </Text>
+              </>
             )}
           </View>
 
           <TouchableOpacity
             activeOpacity={stockBajoCount > 0 ? 0.75 : 1}
             onPress={() => {
-              if (stockBajoCount > 0) setFiltro('BAJO');
+              if (stockBajoCount > 0) {
+                setFiltro((prev) => (prev === 'BAJO' ? 'TODOS' : 'BAJO'));
+              }
             }}
             style={[
-              styles.summaryCard,
+              styles.kpiCard,
               {
-                backgroundColor:
-                  stockBajoCount > 0 ? theme.warningSoft : theme.surface,
+                backgroundColor: theme.surface,
                 borderColor:
-                  stockBajoCount > 0 ? theme.warning : theme.border,
-                borderLeftColor:
-                  stockBajoCount > 0 ? theme.warning : theme.primary,
-                borderLeftWidth: 4,
+                  filtro === 'BAJO'
+                    ? theme.warning
+                    : stockBajoCount > 0
+                    ? theme.borderStrong
+                    : theme.border,
               },
             ]}
           >
-            <View style={styles.summaryHeader}>
-              <Text
-                style={[
-                  styles.summaryLabel,
-                  {
-                    color:
-                      stockBajoCount > 0 ? theme.warning : theme.textMuted,
-                  },
-                ]}
-              >
-                ESTADO DEL STOCK
+            <View style={styles.kpiHeader}>
+              <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
+                ALERTAS DE STOCK
               </Text>
               {stockBajoCount > 0 ? (
-                <AlertTriangle size={15} color={theme.warning} />
+                <AlertTriangle size={14} color={theme.warning} />
               ) : (
-                <CheckCircle2 size={15} color={theme.primary} />
+                <CheckCircle2 size={14} color={theme.success} />
               )}
             </View>
             <Text
               style={[
-                styles.summaryBigValue,
+                styles.kpiValue,
+                styles.tabularNums,
                 {
                   color:
                     stockBajoCount > 0 ? theme.warning : theme.textPrimary,
                 },
               ]}
             >
-              {stockBajoCount > 0
-                ? `${stockBajoCount} con stock bajo`
-                : 'Todo en orden'}
+              {stockBajoCount}
             </Text>
-            <Text
-              style={[
-                styles.summaryTime,
-                {
-                  color:
-                    stockBajoCount > 0 ? theme.warning : theme.textMuted,
-                },
-              ]}
-            >
+            <Text style={[styles.kpiMeta, { color: theme.textSecondary }]}>
               {stockBajoCount > 0
-                ? 'Tocá para filtrar los productos bajos'
-                : `${productos.length} ${
-                    productos.length === 1
-                      ? 'producto disponible'
-                      : 'productos disponibles'
-                  }`}
+                ? filtro === 'BAJO'
+                  ? 'Filtro activo · Ver todos'
+                  : 'Bajo mínimo · Clic para filtrar'
+                : 'Niveles de stock en orden'}
             </Text>
           </TouchableOpacity>
         </View>
+        )}
 
-        {/* 3. ENCABEZADO DE INVENTARIO + BOTÓN NUEVO PRODUCTO + BUSCADOR */}
-        <View style={styles.inventoryHeaderRow}>
-          <View>
-            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
-              Inventario Actual
-            </Text>
-            <Text style={[styles.sectionSub, { color: theme.textMuted }]}>
-              Stock disponible por producto
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            onPress={() => router.push('/stock-producto' as never)}
-            activeOpacity={0.85}
-            style={[
-              styles.addProductCta,
-              {
-                backgroundColor: theme.primarySoft,
-                borderColor: theme.primary,
-              },
-            ]}
-          >
-            <PackagePlus size={16} color={theme.primary} />
-            <Text style={[styles.addProductCtaText, { color: theme.primary }]}>
-              + Nuevo Producto
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.filterSection}>
+        {/* Barra de herramientas de tabla / inventario */}
+        <View
+          style={[
+            styles.toolbarCard,
+            { backgroundColor: theme.surface, borderColor: theme.border },
+          ]}
+        >
           <View
             style={[
-              styles.searchBox,
-              { backgroundColor: theme.surface, borderColor: theme.border },
+              styles.toolbarTop,
+              !isDesktop && { flexDirection: 'column', alignItems: 'stretch' },
             ]}
           >
-            <Search size={17} color={theme.textMuted} />
-            <TextInput
-              value={busqueda}
-              onChangeText={setBusqueda}
-              placeholder="Buscar mercadería..."
-              placeholderTextColor={theme.textMuted}
-              style={[styles.searchInput, { color: theme.textPrimary }]}
-            />
-          </View>
-
-          <View style={styles.filterChipsWrap}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chipsRow}
-            >
-              {(
-                [
-                  { id: 'TODOS', label: 'Todos' },
-                  { id: 'PESO', label: 'Por Peso (kg / g)' },
-                  { id: 'UNIDAD', label: 'Por Unidad' },
-                  {
-                    id: 'BAJO',
-                    label:
-                      stockBajoCount > 0
-                        ? `Stock Bajo (${stockBajoCount})`
-                        : 'Stock Bajo',
-                  },
-                ] as { id: FiltroStock; label: string }[]
-              ).map((chip) => {
-                const active = filtro === chip.id;
-                return (
-                  <TouchableOpacity
-                    key={chip.id}
-                    onPress={() => setFiltro(chip.id)}
-                    style={[
-                      styles.chip,
-                      {
-                        backgroundColor: active ? theme.primary : theme.surface,
-                        borderColor: active ? theme.primary : theme.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.chipText,
-                        { color: active ? '#FFFFFF' : theme.textSecondary },
-                      ]}
-                    >
-                      {chip.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-
-            <TouchableOpacity
-              onPress={() =>
-                setOrden((o) => (o === 'PRIORIDAD' ? 'AZ' : 'PRIORIDAD'))
-              }
+            <View
               style={[
-                styles.sortBtn,
+                styles.searchBox,
                 {
-                  backgroundColor: theme.surface,
+                  backgroundColor: theme.background,
                   borderColor: theme.border,
                 },
               ]}
             >
-              <ArrowUpDown size={13} color={theme.textSecondary} />
-              <Text
-                style={[styles.sortBtnText, { color: theme.textSecondary }]}
-              >
-                {orden === 'PRIORIDAD' ? 'Urgentes primero' : 'Orden A–Z'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* 4. INVENTARIO ACTUAL */}
-        {isLoading ? (
-          <View style={styles.productsGrid}>
-            {[1, 2, 3].map((k) => (
-              <View
-                key={k}
+              <Search size={15} color={theme.textMuted} />
+              <TextInput
+                value={busqueda}
+                onChangeText={setBusqueda}
+                placeholder="Buscar por nombre o categoría..."
+                placeholderTextColor={theme.textMuted}
                 style={[
-                  styles.productCard,
+                  styles.searchInput,
+                  webNoOutline,
+                  { color: theme.textPrimary },
+                ]}
+              />
+            </View>
+
+            <View style={styles.toolbarRight}>
+              <View
+                style={[
+                  styles.segmentedTrack,
                   {
-                    backgroundColor: theme.surface,
+                    backgroundColor: theme.surfaceMuted,
                     borderColor: theme.border,
                   },
                 ]}
               >
-                <SkeletonBox width="45%" height={18} />
-                <SkeletonBox width="35%" height={32} />
-                <SkeletonBox width="100%" height={44} borderRadius={10} />
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <View style={{ flex: 1 }}>
-                    <SkeletonBox width="100%" height={44} borderRadius={10} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <SkeletonBox width="100%" height={44} borderRadius={10} />
-                  </View>
-                </View>
+                {(
+                  [
+                    { id: 'TODOS', label: 'Todos' },
+                    { id: 'PESO', label: 'Peso (kg/g)' },
+                    { id: 'UNIDAD', label: 'Unidad' },
+                    {
+                      id: 'BAJO',
+                      label:
+                        stockBajoCount > 0
+                          ? `Bajo (${stockBajoCount})`
+                          : 'Stock bajo',
+                    },
+                  ] as { id: FiltroStock; label: string }[]
+                ).map((tab) => {
+                  const active = filtro === tab.id;
+                  return (
+                    <TouchableOpacity
+                      key={tab.id}
+                      onPress={() => setFiltro(tab.id)}
+                      style={[
+                        styles.segmentedBtn,
+                        active && {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.segmentedText,
+                          {
+                            color: active
+                              ? theme.textPrimary
+                              : theme.textSecondary,
+                            fontWeight: active ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {tab.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
-            ))}
+
+              <TouchableOpacity
+                onPress={() =>
+                  setOrden((o) => (o === 'PRIORIDAD' ? 'AZ' : 'PRIORIDAD'))
+                }
+                style={[
+                  styles.sortBtn,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderStrong,
+                  },
+                ]}
+              >
+                <ArrowUpDown size={13} color={theme.textSecondary} />
+                <Text
+                  style={[styles.sortBtnText, { color: theme.textPrimary }]}
+                >
+                  {orden === 'PRIORIDAD' ? 'Prioridad' : 'A–Z'}
+                </Text>
+              </TouchableOpacity>
+
+              {!isDesktop && (
+                <TouchableOpacity
+                  onPress={() => router.push('/stock-producto' as never)}
+                  style={[
+                    styles.sortBtn,
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.borderStrong,
+                    },
+                  ]}
+                >
+                  <PackagePlus size={13} color={theme.primary} />
+                  <Text style={[styles.sortBtnText, { color: theme.primary }]}>
+                    Nuevo
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
+        </View>
+
+        {/* Contenido Principal: Tabla Corporativa en Desktop / Lista Estructurada en Mobile */}
+        {isLoading ? (
+          <SkeletonTable rows={5} columns={6} isDesktop={isDesktop} />
         ) : productosFiltrados.length === 0 ? (
           <View
             style={[
@@ -485,29 +603,369 @@ export default function StockDashboardScreen() {
               { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
-            <Package size={36} color={theme.textMuted} />
+            <Package size={30} color={theme.textMuted} />
             <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
-              No hay productos para mostrar
+              No se encontraron productos
             </Text>
             <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
-              Agregá tu primer producto para empezar a controlar entradas y
-              salidas.
+              Ajuste los filtros de búsqueda o registre un nuevo artículo en el
+              catálogo.
             </Text>
             <TouchableOpacity
               onPress={() => router.push('/stock-producto' as never)}
               style={[styles.emptyBtn, { backgroundColor: theme.primary }]}
             >
-              <PackagePlus size={16} color="#FFFFFF" />
-              <Text style={styles.emptyBtnText}>Crear Producto</Text>
+              <PackagePlus size={15} color="#FFFFFF" />
+              <Text style={styles.emptyBtnText}>Registrar Producto</Text>
             </TouchableOpacity>
           </View>
-        ) : (
+        ) : isDesktop ? (
+          /* DESKTOP: TABLA CORPORATIVA */
           <View
             style={[
-              styles.productsGrid,
-              isDesktop && styles.productsGridDesktop,
+              styles.tableContainer,
+              { backgroundColor: theme.surface, borderColor: theme.border },
             ]}
           >
+            <View
+              style={[
+                styles.tableHeader,
+                {
+                  backgroundColor: theme.surfaceMuted,
+                  borderBottomColor: theme.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.th,
+                  { flex: 2.2, color: theme.textMuted },
+                ]}
+              >
+                PRODUCTO
+              </Text>
+              <Text
+                style={[
+                  styles.th,
+                  { flex: 0.9, color: theme.textMuted },
+                ]}
+              >
+                MEDIDA
+              </Text>
+              <Text
+                style={[
+                  styles.th,
+                  { flex: 1.3, textAlign: 'right', color: theme.textMuted },
+                ]}
+              >
+                EXISTENCIA
+              </Text>
+              <Text
+                style={[
+                  styles.th,
+                  { flex: 1.0, paddingLeft: 16, color: theme.textMuted },
+                ]}
+              >
+                ESTADO
+              </Text>
+              <Text
+                style={[
+                  styles.th,
+                  { flex: 1.4, color: theme.textMuted },
+                ]}
+              >
+                ÚLTIMO INGRESO
+              </Text>
+              <Text
+                style={[
+                  styles.th,
+                  { flex: 1.4, color: theme.textMuted },
+                ]}
+              >
+                ÚLTIMO EGRESO
+              </Text>
+              <Text
+                style={[
+                  styles.th,
+                  { width: 204, textAlign: 'right', color: theme.textMuted },
+                ]}
+              >
+                ACCIONES
+              </Text>
+            </View>
+
+            {productosFiltrados.map((prod: ProductoStock, idx: number) => {
+              const bajo = isStockBajo(prod);
+              const sinStock = prod.stockActual <= 0;
+              const isLast = idx === productosFiltrados.length - 1;
+
+              const statusColor = sinStock
+                ? theme.danger
+                : bajo
+                ? theme.warning
+                : theme.success;
+              const statusBg = sinStock
+                ? theme.dangerSoft
+                : bajo
+                ? theme.warningSoft
+                : theme.successSoft;
+              const statusLabel = sinStock
+                ? 'Sin stock'
+                : bajo
+                ? 'Stock bajo'
+                : 'Disponible';
+
+              return (
+                <View
+                  key={prod.id}
+                  style={[
+                    styles.tableRow,
+                    !isLast && {
+                      borderBottomWidth: 1,
+                      borderBottomColor: theme.border,
+                    },
+                  ]}
+                >
+                  {/* Producto */}
+                  <View style={{ flex: 2.2, paddingRight: 10 }}>
+                    <Text
+                      style={[styles.tdPrimary, { color: theme.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {prod.nombre}
+                    </Text>
+                    <Text
+                      style={[styles.tdSecondary, { color: theme.textMuted }]}
+                      numberOfLines={1}
+                    >
+                      {prod.categoria || 'General'}
+                    </Text>
+                  </View>
+
+                  {/* Medida */}
+                  <View style={{ flex: 0.9, alignItems: 'flex-start' }}>
+                    <View
+                      style={[
+                        styles.unitTag,
+                        {
+                          backgroundColor: theme.surfaceMuted,
+                          borderColor: theme.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.unitTagText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        {prod.tipoMedida === 'PESO' ? 'kg / g' : 'Unidad'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Existencia */}
+                  <View style={{ flex: 1.3, alignItems: 'flex-end' }}>
+                    <Text
+                      style={[
+                        styles.tdNumber,
+                        styles.tabularNums,
+                        {
+                          color: sinStock
+                            ? theme.danger
+                            : bajo
+                            ? theme.warning
+                            : theme.textPrimary,
+                        },
+                      ]}
+                    >
+                      {formatStockQuantity(prod.stockActual, prod.tipoMedida)}
+                    </Text>
+                    {prod.stockMinimo > 0 && (
+                      <Text
+                        style={[
+                          styles.tdSecondary,
+                          styles.tabularNums,
+                          { color: theme.textMuted },
+                        ]}
+                      >
+                        Mín: {formatStockQuantity(prod.stockMinimo, prod.tipoMedida)}
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Estado */}
+                  <View
+                    style={{
+                      flex: 1.0,
+                      paddingLeft: 16,
+                      alignItems: 'flex-start',
+                    }}
+                  >
+                    <View
+                      style={[
+                        styles.statusBadge,
+                        { backgroundColor: statusBg },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.statusDot,
+                          { backgroundColor: statusColor },
+                        ]}
+                      />
+                      <Text
+                        style={[styles.statusText, { color: statusColor }]}
+                      >
+                        {statusLabel}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Último Ingreso */}
+                  <View style={{ flex: 1.4, paddingRight: 8 }}>
+                    {prod.ultimaEntradaCantidad !== undefined &&
+                    prod.ultimaEntradaUnidad ? (
+                      <>
+                        <Text
+                          style={[
+                            styles.tdMovQty,
+                            styles.tabularNums,
+                            { color: theme.textPrimary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          +
+                          {formatMovementQuantity(
+                            prod.ultimaEntradaCantidad,
+                            prod.ultimaEntradaUnidad
+                          )}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.tdSecondary,
+                            { color: theme.textMuted },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {prod.ultimaEntradaFecha || '—'}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                        —
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Último Egreso */}
+                  <View style={{ flex: 1.4, paddingRight: 8 }}>
+                    {prod.ultimaSalidaCantidad !== undefined &&
+                    prod.ultimaSalidaUnidad ? (
+                      <>
+                        <Text
+                          style={[
+                            styles.tdMovQty,
+                            styles.tabularNums,
+                            { color: theme.textPrimary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          -
+                          {formatMovementQuantity(
+                            prod.ultimaSalidaCantidad,
+                            prod.ultimaSalidaUnidad
+                          )}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.tdSecondary,
+                            { color: theme.textMuted },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {prod.ultimaSalidaFecha || '—'}
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={{ color: theme.textMuted, fontSize: 12 }}>
+                        —
+                      </Text>
+                    )}
+                  </View>
+
+                  {/* Acciones */}
+                  <View style={styles.tableActions}>
+                    <TouchableOpacity
+                      onPress={() => abrirMovimiento(prod.id, 'ENTRADA')}
+                      activeOpacity={0.75}
+                      style={[
+                        styles.rowActionBtn,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderStrong,
+                        },
+                      ]}
+                    >
+                      <ArrowDownLeft size={13} color={theme.success} />
+                      <Text
+                        style={[
+                          styles.rowActionText,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
+                        Ingreso
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => abrirMovimiento(prod.id, 'SALIDA')}
+                      activeOpacity={0.75}
+                      style={[
+                        styles.rowActionBtn,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderStrong,
+                        },
+                      ]}
+                    >
+                      <ArrowUpRight size={13} color={theme.danger} />
+                      <Text
+                        style={[
+                          styles.rowActionText,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
+                        Egreso
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() =>
+                        router.push(
+                          `/stock-producto?productoId=${prod.id}` as never
+                        )
+                      }
+                      activeOpacity={0.75}
+                      style={[
+                        styles.rowIconBtn,
+                        {
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderStrong,
+                        },
+                      ]}
+                      accessibilityLabel={`Editar ${prod.nombre}`}
+                    >
+                      <Pencil size={13} color={theme.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : (
+          /* MOBILE: LISTA COMPACTA CORPORATIVA */
+          <View style={styles.mobileList}>
             {productosFiltrados.map((prod: ProductoStock) => {
               const bajo = isStockBajo(prod);
               const sinStock = prod.stockActual <= 0;
@@ -515,29 +973,34 @@ export default function StockDashboardScreen() {
                 ? theme.danger
                 : bajo
                 ? theme.warning
-                : theme.primary;
+                : theme.success;
+              const statusBg = sinStock
+                ? theme.dangerSoft
+                : bajo
+                ? theme.warningSoft
+                : theme.successSoft;
+              const statusLabel = sinStock
+                ? 'Sin stock'
+                : bajo
+                ? 'Stock bajo'
+                : 'Disponible';
 
               return (
                 <View
                   key={prod.id}
                   style={[
-                    styles.productCard,
-                    isDesktop && styles.productCardDesktop,
+                    styles.mobileCard,
                     {
                       backgroundColor: theme.surface,
-                      borderColor: bajo
-                        ? theme.warning
-                        : sinStock
-                        ? theme.danger
-                        : theme.border,
+                      borderColor: theme.border,
                     },
                   ]}
                 >
-                  <View style={styles.productHeader}>
+                  <View style={styles.mobileCardTop}>
                     <View style={{ flex: 1 }}>
                       <Text
                         style={[
-                          styles.productName,
+                          styles.tdPrimary,
                           { color: theme.textPrimary },
                         ]}
                         numberOfLines={1}
@@ -545,70 +1008,18 @@ export default function StockDashboardScreen() {
                         {prod.nombre}
                       </Text>
                       <Text
-                        style={[
-                          styles.productCategory,
-                          { color: theme.textMuted },
-                        ]}
+                        style={[styles.tdSecondary, { color: theme.textMuted }]}
                       >
-                        {prod.categoria || 'General'}
+                        {prod.categoria || 'General'} ·{' '}
+                        {prod.tipoMedida === 'PESO' ? 'kg / g' : 'Unidad'}
                       </Text>
                     </View>
 
-                    <View style={styles.cardHeaderRight}>
-                      <View
-                        style={[
-                          styles.measureBadge,
-                          { backgroundColor: theme.surfaceMuted },
-                        ]}
-                      >
-                        {prod.tipoMedida === 'PESO' ? (
-                          <Scale size={12} color={theme.textSecondary} />
-                        ) : (
-                          <Package size={12} color={theme.textSecondary} />
-                        )}
-                        <Text
-                          style={[
-                            styles.measureBadgeText,
-                            { color: theme.textSecondary },
-                          ]}
-                        >
-                          {prod.tipoMedida === 'PESO' ? 'kg / g' : 'Unidad'}
-                        </Text>
-                      </View>
-
-                      <TouchableOpacity
-                        onPress={() =>
-                          router.push(
-                            `/stock-producto?productoId=${prod.id}` as never
-                          )
-                        }
-                        style={[
-                          styles.editIconBtn,
-                          { backgroundColor: theme.surfaceMuted },
-                        ]}
-                        accessibilityLabel={`Editar ${prod.nombre}`}
-                      >
-                        <Pencil size={13} color={theme.textSecondary} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  <View style={styles.protagonistRow}>
-                    <View>
-                      <Text
-                        style={[styles.stockCaption, { color: theme.textMuted }]}
-                      >
-                        DISPONIBLE AHORA
-                        {prod.stockMinimo > 0
-                          ? ` · Mín: ${formatStockQuantity(
-                              prod.stockMinimo,
-                              prod.tipoMedida
-                            )}`
-                          : ''}
-                      </Text>
+                    <View style={{ alignItems: 'flex-end', gap: 3 }}>
                       <Text
                         style={[
-                          styles.stockHeroNumber,
+                          styles.mobileStockNum,
+                          styles.tabularNums,
                           {
                             color: sinStock
                               ? theme.danger
@@ -620,133 +1031,134 @@ export default function StockDashboardScreen() {
                       >
                         {formatStockQuantity(prod.stockActual, prod.tipoMedida)}
                       </Text>
-                    </View>
-
-                    {(bajo || sinStock) && (
                       <View
                         style={[
-                          styles.alertPill,
-                          {
-                            backgroundColor: sinStock
-                              ? theme.dangerSoft
-                              : theme.warningSoft,
-                          },
+                          styles.statusBadge,
+                          { backgroundColor: statusBg },
                         ]}
                       >
-                        <AlertTriangle size={12} color={statusColor} />
+                        <View
+                          style={[
+                            styles.statusDot,
+                            { backgroundColor: statusColor },
+                          ]}
+                        />
                         <Text
-                          style={[styles.alertPillText, { color: statusColor }]}
+                          style={[styles.statusText, { color: statusColor }]}
                         >
-                          {sinStock ? 'Sin stock' : 'Stock bajo'}
+                          {statusLabel}
                         </Text>
                       </View>
-                    )}
+                    </View>
                   </View>
 
                   <View
                     style={[
-                      styles.lastMovsContainer,
-                      { backgroundColor: theme.surfaceMuted },
+                      styles.mobileMovStrip,
+                      {
+                        backgroundColor: theme.surfaceMuted,
+                        borderColor: theme.border,
+                      },
                     ]}
                   >
-                    <View style={styles.lastMovItem}>
-                      <ArrowDownLeft size={13} color={theme.success} />
-                      <Text
-                        style={[
-                          styles.lastMovText,
-                          { color: theme.textSecondary },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        Entrada:{' '}
-                        <Text
-                          style={{ fontWeight: '800', color: theme.textPrimary }}
-                        >
-                          {prod.ultimaEntradaCantidad !== undefined &&
-                          prod.ultimaEntradaUnidad
-                            ? `+${formatMovementQuantity(
-                                prod.ultimaEntradaCantidad,
-                                prod.ultimaEntradaUnidad
-                              )}`
-                            : '—'}
-                        </Text>
-                        {prod.ultimaEntradaFecha
-                          ? ` (${prod.ultimaEntradaFecha})`
-                          : ''}
+                    <Text
+                      style={[
+                        styles.mobileMovText,
+                        styles.tabularNums,
+                        { color: theme.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Últ. ingreso:{' '}
+                      <Text style={{ fontWeight: '700', color: theme.textPrimary }}>
+                        {prod.ultimaEntradaCantidad !== undefined &&
+                        prod.ultimaEntradaUnidad
+                          ? `+${formatMovementQuantity(
+                              prod.ultimaEntradaCantidad,
+                              prod.ultimaEntradaUnidad
+                            )}`
+                          : '—'}
                       </Text>
-                    </View>
-
-                    <View style={styles.lastMovItem}>
-                      <ArrowUpRight size={13} color={theme.danger} />
-                      <Text
-                        style={[
-                          styles.lastMovText,
-                          { color: theme.textSecondary },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        Salida:{' '}
-                        <Text
-                          style={{ fontWeight: '800', color: theme.textPrimary }}
-                        >
-                          {prod.ultimaSalidaCantidad !== undefined &&
-                          prod.ultimaSalidaUnidad
-                            ? `-${formatMovementQuantity(
-                                prod.ultimaSalidaCantidad,
-                                prod.ultimaSalidaUnidad
-                              )}`
-                            : '—'}
-                        </Text>
-                        {prod.ultimaSalidaFecha
-                          ? ` (${prod.ultimaSalidaFecha})`
-                          : ''}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.mobileMovText,
+                        styles.tabularNums,
+                        { color: theme.textSecondary },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Últ. egreso:{' '}
+                      <Text style={{ fontWeight: '700', color: theme.textPrimary }}>
+                        {prod.ultimaSalidaCantidad !== undefined &&
+                        prod.ultimaSalidaUnidad
+                          ? `-${formatMovementQuantity(
+                              prod.ultimaSalidaCantidad,
+                              prod.ultimaSalidaUnidad
+                            )}`
+                          : '—'}
                       </Text>
-                    </View>
+                    </Text>
                   </View>
 
-                  <View style={styles.cardActionsRow}>
+                  <View style={styles.mobileCardActions}>
                     <TouchableOpacity
                       onPress={() => abrirMovimiento(prod.id, 'ENTRADA')}
-                      activeOpacity={0.8}
                       style={[
-                        styles.cardActionBtn,
+                        styles.mobileCardBtn,
                         {
-                          backgroundColor: theme.successSoft,
-                          borderColor: theme.success,
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderStrong,
                         },
                       ]}
                     >
-                      <ArrowDownLeft size={16} color={theme.success} />
+                      <ArrowDownLeft size={14} color={theme.success} />
                       <Text
                         style={[
-                          styles.cardActionText,
-                          { color: theme.success },
+                          styles.rowActionText,
+                          { color: theme.textPrimary },
                         ]}
                       >
-                        + Entrada
+                        Ingreso
                       </Text>
                     </TouchableOpacity>
-
                     <TouchableOpacity
                       onPress={() => abrirMovimiento(prod.id, 'SALIDA')}
-                      activeOpacity={0.8}
                       style={[
-                        styles.cardActionBtn,
+                        styles.mobileCardBtn,
                         {
-                          backgroundColor: theme.dangerSoft,
-                          borderColor: theme.danger,
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderStrong,
                         },
                       ]}
                     >
-                      <ArrowUpRight size={16} color={theme.danger} />
+                      <ArrowUpRight size={14} color={theme.danger} />
                       <Text
                         style={[
-                          styles.cardActionText,
-                          { color: theme.danger },
+                          styles.rowActionText,
+                          { color: theme.textPrimary },
                         ]}
                       >
-                        - Salida
+                        Egreso
                       </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() =>
+                        router.push(
+                          `/stock-producto?productoId=${prod.id}` as never
+                        )
+                      }
+                      style={[
+                        styles.rowIconBtn,
+                        {
+                          height: 36,
+                          width: 36,
+                          backgroundColor: theme.surface,
+                          borderColor: theme.borderStrong,
+                        },
+                      ]}
+                    >
+                      <Pencil size={14} color={theme.textSecondary} />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -761,33 +1173,27 @@ export default function StockDashboardScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  tabularNums: { fontVariant: ['tabular-nums'] },
   topBar: {
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: 14,
     borderBottomWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 12,
   },
   topBarLeft: { gap: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandDot: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topTitle: { fontSize: 18, fontWeight: '900', letterSpacing: -0.2 },
-  topSubtitle: { fontSize: 12, fontWeight: '600' },
+  topTitle: { fontSize: 18, fontWeight: '700', letterSpacing: -0.2 },
+  topSubtitle: { fontSize: 12, fontWeight: '500' },
   topBarRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flexWrap: 'wrap',
   },
-  newProductBtn: {
+  headerOutlineBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -796,255 +1202,276 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },
-  newProductBtnText: { fontSize: 12, fontWeight: '700' },
-  inventoryHeaderRow: {
+  headerOutlineBtnText: { fontSize: 12, fontWeight: '600' },
+  headerPrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    flexWrap: 'wrap',
-  },
-  sectionTitle: { fontSize: 16, fontWeight: '900' },
-  sectionSub: { fontSize: 12, fontWeight: '600' },
-  addProductCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
+    gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: RADIUS.md,
-    borderWidth: 1.5,
   },
-  addProductCtaText: { fontSize: 13, fontWeight: '800' },
+  headerPrimaryBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   scrollContent: {
     padding: SPACING.lg,
-    paddingBottom: 110,
-    gap: SPACING.lg,
-  },
-  heroActionsRow: {
-    flexDirection: 'row',
+    paddingBottom: 100,
     gap: SPACING.md,
-    flexWrap: 'wrap',
   },
-  heroActionBtn: {
-    flex: 1,
-    minWidth: 200,
+  mobileActionsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: RADIUS.lg,
-    shadowColor: '#000',
-    shadowOpacity: 0.14,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
+    gap: 8,
   },
-  heroActionIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
+  mobilePrimaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: RADIUS.md,
   },
-  heroActionTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-  },
-  heroActionSub: {
-    color: 'rgba(255,255,255,0.88)',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  summaryGrid: {
-    flexDirection: 'row',
-    gap: SPACING.md,
-  },
-  summaryCard: {
+  mobilePrimaryBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  mobileOutlineBtn: {
     flex: 1,
-    padding: SPACING.md,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    gap: 4,
-  },
-  summaryHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  summaryLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  summaryBigValue: {
-    fontSize: 20,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-  summaryDetail: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  summaryTime: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  summaryEmpty: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  filterSection: { gap: SPACING.sm },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
+    justifyContent: 'center',
+    gap: 6,
     paddingVertical: 11,
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },
-  searchInput: { flex: 1, fontSize: 14, padding: 0 },
-  chipsRow: { gap: 8, paddingVertical: 2 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: RADIUS.full,
-    borderWidth: 1,
+  mobileOutlineBtnText: { fontSize: 13, fontWeight: '600' },
+  kpiGrid: {
+    flexDirection: 'row',
+    gap: SPACING.md,
   },
-  chipText: { fontSize: 12, fontWeight: '700' },
-  filterChipsWrap: {
+  kpiCard: {
+    flex: 1,
+    padding: 14,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    gap: 4,
+  },
+  kpiHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  kpiLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+  },
+  kpiValue: {
+    fontSize: 22,
+    fontWeight: '700',
+    marginTop: 2,
+    letterSpacing: -0.3,
+  },
+  kpiMeta: {
+    fontSize: 11,
+    fontWeight: '500',
+  },
+  toolbarCard: {
+    padding: 12,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+  },
+  toolbarTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  searchBox: {
+    flex: 1,
+    minWidth: 200,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 11,
+    height: 38,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  searchInput: { flex: 1, fontSize: 13, padding: 0 },
+  toolbarRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
     flexWrap: 'wrap',
   },
+  segmentedTrack: {
+    flexDirection: 'row',
+    padding: 3,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: 2,
+  },
+  segmentedBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  segmentedText: { fontSize: 12 },
   sortBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: RADIUS.full,
+    paddingHorizontal: 10,
+    height: 34,
+    borderRadius: RADIUS.md,
     borderWidth: 1,
   },
-  sortBtnText: { fontSize: 12, fontWeight: '700' },
-  cardHeaderRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  editIconBtn: {
-    width: 28,
-    height: 28,
+  sortBtnText: { fontSize: 12, fontWeight: '600' },
+  tableContainer: {
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  th: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.7,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+  },
+  tdPrimary: { fontSize: 14, fontWeight: '600' },
+  tdSecondary: { fontSize: 11, fontWeight: '500', marginTop: 1 },
+  tdNumber: { fontSize: 14, fontWeight: '700' },
+  tdMovQty: { fontSize: 12, fontWeight: '600' },
+  unitTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  unitTagText: { fontSize: 11, fontWeight: '600' },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+  },
+  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusText: { fontSize: 11, fontWeight: '600' },
+  tableActions: {
+    width: 204,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  rowActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    height: 30,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  rowActionText: { fontSize: 11, fontWeight: '600' },
+  rowIconBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  centerState: { paddingVertical: 60, alignItems: 'center', gap: 10 },
-  stateText: { fontSize: 13, fontWeight: '600' },
   emptyCard: {
     padding: SPACING.xxl,
     borderRadius: RADIUS.lg,
     borderWidth: 1,
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  emptyTitle: { fontSize: 16, fontWeight: '800' },
-  emptySub: { fontSize: 13, textAlign: 'center', maxWidth: 340 },
+  emptyTitle: { fontSize: 15, fontWeight: '700' },
+  emptySub: { fontSize: 12, textAlign: 'center', maxWidth: 340 },
   emptyBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: RADIUS.md,
-    marginTop: 4,
-  },
-  emptyBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  productsGrid: { gap: SPACING.md },
-  productsGridDesktop: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  productCard: {
-    padding: SPACING.lg,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    gap: 14,
-  },
-  productCardDesktop: {
-    width: '48.8%',
-  },
-  productHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  productName: { fontSize: 16, fontWeight: '800' },
-  productCategory: { fontSize: 11, fontWeight: '600', marginTop: 2 },
-  measureBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: RADIUS.sm,
-  },
-  measureBadgeText: { fontSize: 11, fontWeight: '700' },
-  protagonistRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  stockCaption: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  stockHeroNumber: {
-    fontSize: 32,
-    fontWeight: '900',
-    letterSpacing: -0.6,
-    marginTop: 2,
-  },
-  alertPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: RADIUS.full,
-  },
-  alertPillText: { fontSize: 11, fontWeight: '800' },
-  lastMovsContainer: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 9,
     borderRadius: RADIUS.md,
-    gap: 4,
+    marginTop: 6,
   },
-  lastMovItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  lastMovText: { fontSize: 12, fontWeight: '500', flex: 1 },
-  cardActionsRow: {
-    flexDirection: 'row',
+  emptyBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  mobileList: { gap: 10 },
+  mobileCard: {
+    padding: 14,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
     gap: 10,
   },
-  cardActionBtn: {
+  mobileCardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  mobileStockNum: { fontSize: 18, fontWeight: '700' },
+  mobileMovStrip: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: 8,
+  },
+  mobileMovText: { fontSize: 11, flex: 1 },
+  mobileCardActions: { flexDirection: 'row', gap: 8 },
+  mobileCardBtn: {
     flex: 1,
+    height: 36,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    minHeight: 44,
+    gap: 5,
     borderRadius: RADIUS.md,
     borderWidth: 1,
   },
-  cardActionText: { fontSize: 13, fontWeight: '800' },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+  },
+  errorBannerTitle: { fontSize: 13, fontWeight: '700' },
+  errorBannerSub: { fontSize: 12, marginTop: 2 },
+  retryBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  retryBtnText: { fontSize: 12, fontWeight: '600' },
 });

@@ -42,16 +42,16 @@ const STOCK_NAV_ITEMS: NavItem[] = [
   {
     id: 'stock',
     name: 'stock',
-    label: 'Dashboard Stock',
-    subtitle: 'Disponible, Últ. Entrada y Salida',
+    label: 'Inventario',
+    subtitle: 'Existencias y alertas de stock',
     icon: Package,
     path: '/(tabs)/stock',
   },
   {
     id: 'stock-historial',
     name: 'stock-historial',
-    label: 'Entradas y Salidas',
-    subtitle: 'Historial de Movimientos',
+    label: 'Movimientos',
+    subtitle: 'Historial de ingresos y egresos',
     icon: History,
     path: '/(tabs)/stock-historial',
   },
@@ -143,22 +143,27 @@ export const DesktopSidebar: React.FC = () => {
       ]}
     >
       {/* Brand Header */}
-      <View style={styles.brandContainer}>
+      <View
+        style={[
+          styles.brandContainer,
+          { borderBottomWidth: 1, borderBottomColor: theme.border },
+        ]}
+      >
         <View style={styles.brandRow}>
           <View
             style={[
               styles.brandIconBox,
-              { backgroundColor: theme.primarySoft },
+              { backgroundColor: theme.primary },
             ]}
           >
-            <ShieldCheck size={22} color={theme.primary} />
+            <ShieldCheck size={18} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.brandTitle, { color: theme.textPrimary }]}>
               AgroFinance
             </Text>
-            <Text style={[styles.brandSubtitle, { color: theme.textSecondary }]}>
-              {stockOnly ? 'Control Simple de Stock' : 'Gestión Bimoneda PY'}
+            <Text style={[styles.brandSubtitle, { color: theme.textMuted }]}>
+              {stockOnly ? 'GESTIÓN DE INVENTARIO' : 'GESTIÓN FINANCIERA PY'}
             </Text>
           </View>
         </View>
@@ -187,19 +192,21 @@ export const DesktopSidebar: React.FC = () => {
       {/* Botón Principal */}
       <View style={styles.actionContainer}>
         {stockOnly ? (
-          <View style={styles.stockQuickSplit}>
+          <View style={styles.stockQuickStack}>
             <TouchableOpacity
               onPress={() =>
                 router.push('/stock-movimiento?tipo=ENTRADA' as never)
               }
               activeOpacity={0.85}
               style={[
-                styles.stockSplitBtn,
-                { backgroundColor: theme.success },
+                styles.stockActionPrimary,
+                { backgroundColor: theme.primary },
               ]}
             >
-              <ArrowDownLeft size={16} color="#FFFFFF" strokeWidth={2.5} />
-              <Text style={styles.stockSplitText}>Entrada</Text>
+              <ArrowDownLeft size={15} color="#FFFFFF" strokeWidth={2.2} />
+              <Text style={styles.stockActionPrimaryText}>
+                Registrar Ingreso
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() =>
@@ -207,12 +214,26 @@ export const DesktopSidebar: React.FC = () => {
               }
               activeOpacity={0.85}
               style={[
-                styles.stockSplitBtn,
-                { backgroundColor: theme.danger },
+                styles.stockActionSecondary,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.borderStrong,
+                },
               ]}
             >
-              <ArrowUpRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-              <Text style={styles.stockSplitText}>Salida</Text>
+              <ArrowUpRight
+                size={15}
+                color={theme.textPrimary}
+                strokeWidth={2.2}
+              />
+              <Text
+                style={[
+                  styles.stockActionSecondaryText,
+                  { color: theme.textPrimary },
+                ]}
+              >
+                Registrar Egreso
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -223,13 +244,12 @@ export const DesktopSidebar: React.FC = () => {
               styles.registerBtn,
               {
                 backgroundColor: theme.primary,
-                shadowColor: theme.primary,
               },
             ]}
             accessibilityRole="button"
             accessibilityLabel="Registrar nuevo movimiento"
           >
-            <Plus size={18} color="#FFFFFF" strokeWidth={2.8} />
+            <Plus size={16} color="#FFFFFF" strokeWidth={2.5} />
             <Text style={styles.registerBtnText}>Registrar Movimiento</Text>
           </TouchableOpacity>
         )}
@@ -252,7 +272,7 @@ export const DesktopSidebar: React.FC = () => {
                 style={[
                   styles.navItem,
                   active && {
-                    backgroundColor: theme.primarySoft,
+                    backgroundColor: theme.surfaceMuted,
                     borderLeftColor: theme.primary,
                   },
                 ]}
@@ -268,8 +288,8 @@ export const DesktopSidebar: React.FC = () => {
                     style={[
                       styles.navItemLabel,
                       {
-                        color: active ? theme.primary : theme.textPrimary,
-                        fontWeight: active ? '800' : '600',
+                        color: active ? theme.textPrimary : theme.textSecondary,
+                        fontWeight: active ? '700' : '500',
                       },
                     ]}
                   >
@@ -460,31 +480,32 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   brandContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 24,
+    paddingHorizontal: 18,
+    paddingTop: 20,
     paddingBottom: 16,
-    gap: 12,
+    gap: 10,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   brandIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 7,
     justifyContent: 'center',
     alignItems: 'center',
   },
   brandTitle: {
-    fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: -0.3,
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   brandSubtitle: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
+    letterSpacing: 0.7,
     marginTop: 1,
   },
   campanaBadge: {
@@ -493,58 +514,68 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
+    borderRadius: 6,
     borderWidth: 1,
   },
   campanaDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   campanaText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   actionContainer: {
     paddingHorizontal: 16,
-    marginBottom: 16,
+    paddingTop: 14,
+    marginBottom: 14,
   },
   registerBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 8,
-    elevation: 4,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 6,
   },
   registerBtnText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.2,
+    fontWeight: '600',
+    letterSpacing: 0.1,
   },
-  stockQuickSplit: {
-    flexDirection: 'row',
+  stockQuickStack: {
     gap: 8,
   },
-  stockSplitBtn: {
-    flex: 1,
+  stockActionPrimary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
-    borderRadius: 12,
+    gap: 7,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 6,
   },
-  stockSplitText: {
+  stockActionPrimaryText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '600',
+  },
+  stockActionSecondary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  stockActionSecondaryText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   navSection: {
     paddingHorizontal: 12,
@@ -552,21 +583,21 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.8,
     paddingHorizontal: 8,
     marginBottom: 4,
   },
   navList: {
-    gap: 4,
+    gap: 3,
   },
   navItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    borderRadius: 6,
     borderLeftWidth: 3,
     borderLeftColor: 'transparent',
   },

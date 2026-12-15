@@ -507,7 +507,8 @@ function editarProductoStockAtomico(payload) {
   const tipoMedida = String(rowData[3] || 'UNIDAD') === 'PESO' ? 'PESO' : 'UNIDAD';
   const stockMinimo = payload.stockMinimo !== undefined ? (Number(payload.stockMinimo) || 0) : (Number(rowData[5]) || 0);
 
-  let stockActual = Number(rowData[4]) || 0;
+  const prevStock = Number(rowData[4]) || 0;
+  let stockActual = prevStock;
   if (payload.stockActual !== undefined && payload.stockActual !== null) {
     const unidadAjuste = payload.unidadAjuste || (tipoMedida === 'PESO' ? 'kg' : 'unidad');
     stockActual = convertirCantidadStockBase(Number(payload.stockActual) || 0, unidadAjuste, tipoMedida);
@@ -520,6 +521,32 @@ function editarProductoStockAtomico(payload) {
   sheetProd.getRange(rowIndex, 5).setValue(stockActual);
   sheetProd.getRange(rowIndex, 6).setValue(stockMinimo);
   sheetProd.getRange(rowIndex, 15).setValue(activo);
+
+  const delta = tipoMedida === 'PESO'
+    ? Math.round((stockActual - prevStock) * 1000) / 1000
+    : Math.round((stockActual - prevStock) * 100) / 100;
+
+  if (delta !== 0) {
+    const sheetMov = getOrCreateStockSheet(SHEET_NAMES.STOCK_MOVIMIENTOS, SCHEMA.STOCK_MOVIMIENTOS);
+    const now = new Date();
+    const tipoAjuste = delta > 0 ? 'ENTRADA' : 'SALIDA';
+    const absDelta = Math.abs(delta);
+    const unidadBase = tipoMedida === 'PESO' ? 'kg' : 'unidad';
+    sheetMov.appendRow([
+      'SMOV-' + now.getTime(),
+      formatDateDDMMYYYY(now),
+      formatHoraHHMM(now),
+      productoId,
+      nombre,
+      tipoAjuste,
+      absDelta,
+      unidadBase,
+      absDelta,
+      stockActual,
+      'Ajuste manual de inventario',
+      'FALSE'
+    ]);
+  }
 
   return {
     id: productoId,

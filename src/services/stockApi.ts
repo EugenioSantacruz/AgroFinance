@@ -189,28 +189,26 @@ async function parseGasResponse<T>(res: Response): Promise<T> {
 export async function fetchStockDashboard(): Promise<StockDashboardPayload> {
   const gasUrl = APP_CONFIG.GAS_URL.trim();
   if (gasUrl) {
-    try {
-      const sep = gasUrl.includes('?') ? '&' : '?';
-      const res = await fetch(`${gasUrl}${sep}action=getStockDashboard`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-      });
-      return await parseGasResponse<StockDashboardPayload>(res);
-    } catch (err) {
-      console.warn(
-        '[fetchStockDashboard] Error con Apps Script, usando fallback local:',
-        err
-      );
-    }
+    const sep = gasUrl.includes('?') ? '&' : '?';
+    const res = await fetch(`${gasUrl}${sep}action=getStockDashboard`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    const payload = await parseGasResponse<StockDashboardPayload>(res);
+    // Guardar copia real en caché local (solo respaldo, nunca datos de demo)
+    await saveLocalStockStore({
+      productos: payload.productos,
+      movimientos: payload.movimientos,
+    });
+    return payload;
   }
 
   const store = await getLocalStockStore();
   const productos = store.productos.filter((p) => p.activo);
-  const movimientos = store.movimientos.filter((m) => !m.anulado);
   return {
     productos,
-    movimientos,
-    resumen: buildResumen(productos, movimientos),
+    movimientos: store.movimientos,
+    resumen: buildResumen(productos, store.movimientos),
   };
 }
 
@@ -551,14 +549,39 @@ export async function editarProductoStock(
   if (!nombre) throw new Error('El nombre del producto es obligatorio.');
 
   let stockActual = prod.stockActual;
+  const nuevosMovs = [...store.movimientos];
   if (input.stockActual !== undefined) {
     const unidad =
       input.unidadAjuste || (prod.tipoMedida === 'PESO' ? 'kg' : 'unidad');
-    stockActual = convertToBaseUnit(
+    const nuevoStock = convertToBaseUnit(
       Number(input.stockActual) || 0,
       unidad,
       prod.tipoMedida
     );
+    const delta =
+      prod.tipoMedida === 'PESO'
+        ? Math.round((nuevoStock - prod.stockActual) * 1000) / 1000
+        : Math.round((nuevoStock - prod.stockActual) * 100) / 100;
+
+    if (delta !== 0) {
+      const tipoAjuste = delta > 0 ? 'ENTRADA' : 'SALIDA';
+      const absDelta = Math.abs(delta);
+      nuevosMovs.unshift({
+        id: `SMOV-${Date.now()}`,
+        fecha: getTodayDDMMYYYY(),
+        hora: getCurrentTimeHHMM(),
+        productoId: prod.id,
+        productoNombre: nombre,
+        tipo: tipoAjuste,
+        cantidad: absDelta,
+        unidad: prod.tipoMedida === 'PESO' ? 'kg' : 'unidad',
+        cantidadBase: absDelta,
+        stockResultante: nuevoStock,
+        nota: 'Ajuste manual de inventario',
+        anulado: false,
+      });
+    }
+    stockActual = nuevoStock;
   }
 
   const actualizado: ProductoStock = {
@@ -577,10 +600,10 @@ export async function editarProductoStock(
   };
 
   await saveLocalStockStore({
-    ...store,
     productos: store.productos.map((p) =>
       p.id === prod.id ? actualizado : p
     ),
+    movimientos: nuevosMovs,
   });
 
   return actualizado;

@@ -22,6 +22,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react-native';
+import { HamsterLoader, SkeletonForm } from '../src/components/ui';
 import { RADIUS, SPACING } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
 import { useBreakpoint } from '../src/hooks/useBreakpoint';
@@ -40,6 +41,7 @@ import {
   formatMovementQuantity,
   formatStockQuantity,
   getAllowedUnits,
+  parseStockQuantityInput,
 } from '../src/utils/stock';
 
 interface LineaMovimiento {
@@ -64,7 +66,7 @@ export default function StockMovimientoScreen() {
   }>();
   const { theme } = useTheme();
   const { isDesktop, contentMaxWidth } = useBreakpoint();
-  const { data } = useStockDashboard();
+  const { data, isLoading } = useStockDashboard();
   const loteMutation = useRegistrarMovimientosStockLote();
 
   const productos = data?.productos || [];
@@ -90,8 +92,7 @@ export default function StockMovimientoScreen() {
   }, [params.tipo]);
 
   const crearLineaVacia = (prodId?: string): LineaMovimiento => {
-    const prod =
-      (prodId ? productosMap.get(prodId) : undefined) || productos[0];
+    const prod = prodId ? productosMap.get(prodId) : undefined;
     return {
       key: `row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       productoId: prod?.id || '',
@@ -107,17 +108,22 @@ export default function StockMovimientoScreen() {
   ]);
 
   useEffect(() => {
-    if (productos.length > 0 && lineas.length === 1 && !lineas[0].productoId) {
-      const prod =
-        (params.productoId ? productosMap.get(params.productoId) : undefined) ||
-        productos[0];
-      setLineas([
-        {
-          ...lineas[0],
-          productoId: prod.id,
-          unidad: prod.tipoMedida === 'UNIDAD' ? 'unidad' : 'kg',
-        },
-      ]);
+    if (
+      params.productoId &&
+      productos.length > 0 &&
+      lineas.length === 1 &&
+      !lineas[0].productoId
+    ) {
+      const prod = productosMap.get(params.productoId);
+      if (prod) {
+        setLineas([
+          {
+            ...lineas[0],
+            productoId: prod.id,
+            unidad: prod.tipoMedida === 'UNIDAD' ? 'unidad' : 'kg',
+          },
+        ]);
+      }
     }
   }, [productos, params.productoId, productosMap]);
 
@@ -163,12 +169,9 @@ export default function StockMovimientoScreen() {
   };
 
   const agregarLinea = () => {
-    const usados = new Set(lineas.map((l) => l.productoId));
-    const siguiente =
-      productos.find((p) => !usados.has(p.id)) || productos[0];
     setLineas((prev) => [
       ...prev.map((l) => ({ ...l, selectorAbierto: false })),
-      crearLineaVacia(siguiente?.id),
+      crearLineaVacia(),
     ]);
   };
 
@@ -183,7 +186,7 @@ export default function StockMovimientoScreen() {
 
     for (const l of lineas) {
       const prod = productosMap.get(l.productoId);
-      const cant = Number(l.cantidadText.replace(',', '.')) || 0;
+      const cant = parseStockQuantityInput(l.cantidadText);
       if (!prod || cant <= 0) continue;
       const actual = acum.get(prod.id) ?? prod.stockActual;
       const sig = applyStockDelta(actual, cant, l.unidad, prod.tipoMedida, tipo);
@@ -208,7 +211,7 @@ export default function StockMovimientoScreen() {
         setErrorMsg(`Seleccioná un producto en la fila ${i + 1}.`);
         return;
       }
-      const cant = Number(l.cantidadText.replace(',', '.')) || 0;
+      const cant = parseStockQuantityInput(l.cantidadText);
       if (cant <= 0) {
         setErrorMsg(`Ingresá una cantidad mayor a cero para "${prod.nombre}".`);
         return;
@@ -267,11 +270,11 @@ export default function StockMovimientoScreen() {
           <Text style={[styles.successTitle, { color: theme.textPrimary }]}>
             {esEntrada
               ? confirmados.length > 1
-                ? `¡${confirmados.length} entradas registradas!`
-                : '¡Entrada registrada!'
+                ? `${confirmados.length} ingresos registrados`
+                : 'Ingreso registrado correctamente'
               : confirmados.length > 1
-              ? `¡${confirmados.length} salidas registradas!`
-              : '¡Salida registrada!'}
+              ? `${confirmados.length} egresos registrados`
+              : 'Egreso registrado correctamente'}
           </Text>
 
           <View
@@ -424,7 +427,7 @@ export default function StockMovimientoScreen() {
                     { color: esEntrada ? '#FFFFFF' : theme.textPrimary },
                   ]}
                 >
-                  Entrada (+)
+                  Ingreso (+)
                 </Text>
               </TouchableOpacity>
 
@@ -446,7 +449,7 @@ export default function StockMovimientoScreen() {
                     { color: !esEntrada ? '#FFFFFF' : theme.textPrimary },
                   ]}
                 >
-                  Salida (-)
+                  Egreso (-)
                 </Text>
               </TouchableOpacity>
             </View>
@@ -528,7 +531,11 @@ export default function StockMovimientoScreen() {
                 </View>
               )}
 
-              {productos.length === 0 ? (
+              {isLoading ? (
+                <View style={{ padding: 14 }}>
+                  <SkeletonForm rows={3} />
+                </View>
+              ) : productos.length === 0 ? (
                 <View style={styles.emptyWrap}>
                   <Text
                     style={[styles.helperText, { color: theme.textMuted }]}
@@ -544,8 +551,7 @@ export default function StockMovimientoScreen() {
                     const allowedUnits = prod
                       ? getAllowedUnits(prod.tipoMedida)
                       : (['unidad'] as UnidadStock[]);
-                    const cantNum =
-                      Number(linea.cantidadText.replace(',', '.')) || 0;
+                    const cantNum = parseStockQuantityInput(linea.cantidadText);
                     const preview =
                       prod && cantNum > 0
                         ? applyStockDelta(
@@ -933,6 +939,9 @@ export default function StockMovimientoScreen() {
   return (
     <View style={[styles.shell, { backgroundColor: theme.background }]}>
       <View style={styles.mainArea}>{renderContent()}</View>
+      {loteMutation.isPending && (
+        <HamsterLoader message="Registrando movimientos en inventario..." />
+      )}
     </View>
   );
 }
