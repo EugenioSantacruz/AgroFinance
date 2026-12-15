@@ -331,6 +331,7 @@ function getStockProductos() {
 function getStockMovimientos() {
   return stockSheetToObjects(SHEET_NAMES.STOCK_MOVIMIENTOS, SCHEMA.STOCK_MOVIMIENTOS)
     .map(function(m) {
+      const montoNum = m.montoVenta !== '' && m.montoVenta !== undefined ? Number(m.montoVenta) : 0;
       return {
         id: String(m.id),
         fecha: formatSheetDate(m.fecha) || '',
@@ -342,6 +343,7 @@ function getStockMovimientos() {
         unidad: String(m.unidad || 'unidad'),
         cantidadBase: Number(m.cantidadBase) || 0,
         stockResultante: Number(m.stockResultante) || 0,
+        montoVenta: montoNum > 0 ? Math.round(montoNum) : undefined,
         nota: m.nota ? String(m.nota) : undefined,
         anulado: String(m.anulado).toUpperCase() === 'TRUE'
       };
@@ -355,6 +357,18 @@ function getStockDashboard() {
   const activos = movimientos.filter(function(m) { return !m.anulado; });
   const entradas = activos.filter(function(m) { return m.tipo === 'ENTRADA'; });
   const salidas = activos.filter(function(m) { return m.tipo === 'SALIDA'; });
+  const hoyStr = formatDateDDMMYYYY(new Date());
+  let totalVentasPYG = 0;
+  let ventasHoyPYG = 0;
+  for (let i = 0; i < salidas.length; i++) {
+    const v = Number(salidas[i].montoVenta) || 0;
+    if (v > 0) {
+      totalVentasPYG += v;
+      if (salidas[i].fecha === hoyStr) {
+        ventasHoyPYG += v;
+      }
+    }
+  }
   const stockBajo = productos.filter(function(p) { return p.stockMinimo > 0 && p.stockActual <= p.stockMinimo; }).length;
 
   return {
@@ -365,6 +379,8 @@ function getStockDashboard() {
       productosStockBajo: stockBajo,
       totalEntradas: entradas.length,
       totalSalidas: salidas.length,
+      totalVentasPYG: totalVentasPYG,
+      ventasHoyPYG: ventasHoyPYG,
       ultimaEntrada: entradas[0] || undefined,
       ultimaSalida: salidas[0] || undefined
     }

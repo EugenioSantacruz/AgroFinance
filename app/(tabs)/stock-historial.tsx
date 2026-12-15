@@ -36,6 +36,7 @@ import {
   formatMovementQuantity,
   formatStockQuantity,
 } from '../../src/utils/stock';
+import { formatMoney } from '../../src/utils/formatters';
 import { getTodayDDMMYYYY } from '../../src/utils/dates';
 
 type FiltroTipo = 'TODOS' | 'ENTRADA' | 'SALIDA';
@@ -100,6 +101,13 @@ export default function StockHistorialScreen() {
     });
   }, [data?.movimientos, tipoFiltro, fechaFiltro, busqueda]);
 
+  const totalVentasFiltradas = useMemo(() => {
+    return movimientosFiltrados.reduce((sum, m) => {
+      if (m.anulado || m.tipo !== 'SALIDA') return sum;
+      return sum + (Number(m.montoVenta) || 0);
+    }, 0);
+  }, [movimientosFiltrados]);
+
   const confirmarAnulacion = (mov: MovimientoStock) => {
     setMovPendienteAnular(mov);
   };
@@ -138,6 +146,9 @@ export default function StockHistorialScreen() {
             {movimientosFiltrados.length === 1
               ? 'operación registrada'
               : 'operaciones registradas'}
+            {totalVentasFiltradas > 0
+              ? ` · Ventas: ${formatMoney(totalVentasFiltradas, 'PYG')}`
+              : ''}
           </Text>
         </View>
 
@@ -360,7 +371,15 @@ export default function StockHistorialScreen() {
               <Text
                 style={[
                   styles.th,
-                  { flex: 1.6, paddingLeft: 16, color: theme.textMuted },
+                  { flex: 1.1, textAlign: 'right', color: theme.textMuted },
+                ]}
+              >
+                VENTA (GS.)
+              </Text>
+              <Text
+                style={[
+                  styles.th,
+                  { flex: 1.4, paddingLeft: 16, color: theme.textMuted },
                 ]}
               >
                 OBSERVACIÓN
@@ -492,7 +511,27 @@ export default function StockHistorialScreen() {
                     </Text>
                   </View>
 
-                  <View style={{ flex: 1.6, paddingLeft: 16 }}>
+                  <View style={{ flex: 1.1, alignItems: 'flex-end' }}>
+                    <Text
+                      style={[
+                        styles.tdPrimary,
+                        styles.tabularNums,
+                        strikeStyle,
+                        {
+                          color:
+                            mov.montoVenta && mov.montoVenta > 0
+                              ? theme.textPrimary
+                              : theme.textMuted,
+                        },
+                      ]}
+                    >
+                      {mov.montoVenta && mov.montoVenta > 0
+                        ? formatMoney(mov.montoVenta, 'PYG')
+                        : '—'}
+                    </Text>
+                  </View>
+
+                  <View style={{ flex: 1.4, paddingLeft: 16 }}>
                     <Text
                       style={[styles.tdSecondary, { color: theme.textSecondary }]}
                       numberOfLines={2}
@@ -625,6 +664,9 @@ export default function StockHistorialScreen() {
                           { color: theme.textSecondary },
                         ]}
                       >
+                        {mov.montoVenta && mov.montoVenta > 0
+                          ? `${formatMoney(mov.montoVenta, 'PYG')} · `
+                          : ''}
                         Saldo:{' '}
                         {formatStockQuantity(mov.stockResultante, tipoMedida)}
                       </Text>

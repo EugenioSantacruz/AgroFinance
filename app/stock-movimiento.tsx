@@ -43,12 +43,14 @@ import {
   getAllowedUnits,
   parseStockQuantityInput,
 } from '../src/utils/stock';
+import { formatMoney } from '../src/utils/formatters';
 
 interface LineaMovimiento {
   key: string;
   productoId: string;
   cantidadText: string;
   unidad: UnidadStock;
+  montoVentaText: string;
   selectorAbierto: boolean;
   busquedaProducto: string;
 }
@@ -98,6 +100,7 @@ export default function StockMovimientoScreen() {
       productoId: prod?.id || '',
       cantidadText: '',
       unidad: prod?.tipoMedida === 'UNIDAD' ? 'unidad' : 'kg',
+      montoVentaText: '',
       selectorAbierto: false,
       busquedaProducto: '',
     };
@@ -196,6 +199,14 @@ export default function StockMovimientoScreen() {
     return false;
   }, [lineas, productos, productosMap, tipo]);
 
+  const totalVentaPYG = useMemo(() => {
+    if (tipo !== 'SALIDA') return 0;
+    return lineas.reduce(
+      (sum, l) => sum + Math.round(parseStockQuantityInput(l.montoVentaText)),
+      0
+    );
+  }, [lineas, tipo]);
+
   const handleGuardar = () => {
     setErrorMsg('');
     if (productos.length === 0) {
@@ -216,10 +227,15 @@ export default function StockMovimientoScreen() {
         setErrorMsg(`Ingresá una cantidad mayor a cero para "${prod.nombre}".`);
         return;
       }
+      const montoVenta =
+        tipo === 'SALIDA'
+          ? Math.round(parseStockQuantityInput(l.montoVentaText))
+          : 0;
       items.push({
         productoId: prod.id,
         cantidad: cant,
         unidad: l.unidad,
+        ...(montoVenta > 0 ? { montoVenta } : {}),
       });
     }
 
@@ -308,15 +324,27 @@ export default function StockMovimientoScreen() {
                       {formatStockQuantity(m.stockResultante, tipoMed)}
                     </Text>
                   </View>
-                  <Text
-                    style={[
-                      styles.successItemQty,
-                      { color: esEntrada ? theme.success : theme.danger },
-                    ]}
-                  >
-                    {esEntrada ? '+' : '-'}
-                    {formatMovementQuantity(m.cantidad, m.unidad)}
-                  </Text>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text
+                      style={[
+                        styles.successItemQty,
+                        { color: esEntrada ? theme.success : theme.danger },
+                      ]}
+                    >
+                      {esEntrada ? '+' : '-'}
+                      {formatMovementQuantity(m.cantidad, m.unidad)}
+                    </Text>
+                    {m.montoVenta && m.montoVenta > 0 ? (
+                      <Text
+                        style={[
+                          styles.successItemStock,
+                          { color: theme.primary, fontWeight: '700' },
+                        ]}
+                      >
+                        {formatMoney(m.montoVenta, 'PYG')}
+                      </Text>
+                    ) : null}
+                  </View>
                 </View>
               );
             })}
@@ -515,6 +543,20 @@ export default function StockMovimientoScreen() {
                   >
                     UNIDAD
                   </Text>
+                  {!esEntrada && (
+                    <Text
+                      style={[
+                        styles.colHeader,
+                        {
+                          width: 132,
+                          textAlign: 'right',
+                          color: theme.textMuted,
+                        },
+                      ]}
+                    >
+                      VENTA (GS.)
+                    </Text>
+                  )}
                   <Text
                     style={[
                       styles.colHeader,
@@ -702,6 +744,43 @@ export default function StockMovimientoScreen() {
                               })}
                             </View>
 
+                            {!esEntrada && isDesktop && (
+                              <View
+                                style={[
+                                  styles.priceInputWrap,
+                                  {
+                                    backgroundColor: theme.background,
+                                    borderColor: theme.border,
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.pricePrefix,
+                                    { color: theme.textMuted },
+                                  ]}
+                                >
+                                  Gs.
+                                </Text>
+                                <TextInput
+                                  value={linea.montoVentaText}
+                                  onChangeText={(txt) =>
+                                    updateLinea(linea.key, {
+                                      montoVentaText: txt,
+                                    })
+                                  }
+                                  keyboardType="numeric"
+                                  placeholder="0"
+                                  placeholderTextColor={theme.textMuted}
+                                  style={[
+                                    styles.priceInput,
+                                    webNoOutline,
+                                    { color: theme.textPrimary },
+                                  ]}
+                                />
+                              </View>
+                            )}
+
                             <View
                               style={[
                                 styles.resultCell,
@@ -746,6 +825,41 @@ export default function StockMovimientoScreen() {
                             )}
                           </View>
                         </View>
+
+                        {!esEntrada && !isDesktop && (
+                          <View
+                            style={[
+                              styles.mobilePriceRow,
+                              {
+                                backgroundColor: theme.background,
+                                borderColor: theme.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.mobilePriceLabel,
+                                { color: theme.textMuted },
+                              ]}
+                            >
+                              Precio venta (Gs., opcional)
+                            </Text>
+                            <TextInput
+                              value={linea.montoVentaText}
+                              onChangeText={(txt) =>
+                                updateLinea(linea.key, { montoVentaText: txt })
+                              }
+                              keyboardType="numeric"
+                              placeholder="0"
+                              placeholderTextColor={theme.textMuted}
+                              style={[
+                                styles.mobilePriceInput,
+                                webNoOutline,
+                                { color: theme.textPrimary },
+                              ]}
+                            />
+                          </View>
+                        )}
 
                         {linea.selectorAbierto && (
                           <View
@@ -904,6 +1018,29 @@ export default function StockMovimientoScreen() {
                 </Text>
               </View>
             ) : null}
+
+            {!esEntrada && totalVentaPYG > 0 && (
+              <View
+                style={[
+                  styles.totalSaleBar,
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: theme.borderStrong,
+                  },
+                ]}
+              >
+                <Text
+                  style={[styles.totalSaleLabel, { color: theme.textSecondary }]}
+                >
+                  TOTAL VENTA REGISTRADA
+                </Text>
+                <Text
+                  style={[styles.totalSaleValue, { color: theme.textPrimary }]}
+                >
+                  {formatMoney(totalVentaPYG, 'PYG')}
+                </Text>
+              </View>
+            )}
 
             <TouchableOpacity
               onPress={handleGuardar}
@@ -1088,6 +1225,57 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   unitText: { fontSize: 13, fontWeight: '800' },
+  priceInputWrap: {
+    width: 132,
+    height: CONTROL_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: 4,
+  },
+  pricePrefix: { fontSize: 11, fontWeight: '700' },
+  priceInput: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'right',
+    padding: 0,
+  },
+  mobilePriceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 40,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    gap: 8,
+  },
+  mobilePriceLabel: { fontSize: 12, fontWeight: '600' },
+  mobilePriceInput: {
+    minWidth: 100,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'right',
+    padding: 0,
+  },
+  totalSaleBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+  },
+  totalSaleLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
+  totalSaleValue: {
+    fontSize: 17,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
   resultCell: {
     width: 108,
     height: CONTROL_HEIGHT,

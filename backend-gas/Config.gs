@@ -170,7 +170,8 @@ const SCHEMA = {
     'cantidadBase',     // I: Cantidad en unidad base (ej. 0.2 kg)
     'stockResultante',  // J: Stock luego del movimiento en unidad base
     'nota',             // K: Detalle opcional
-    'anulado'           // L: TRUE | FALSE
+    'anulado',          // L: TRUE | FALSE
+    'montoVenta'        // M: Monto de venta en Gs. (opcional)
   ]
 };
 
@@ -194,6 +195,10 @@ function getOrCreateStockSheet(sheetName, headers) {
     sheet = ss.insertSheet(sheetName);
     sheet.appendRow(headers);
     sheet.setFrozenRows(1);
+  } else if (sheet.getLastColumn() < headers.length) {
+    const startCol = sheet.getLastColumn() + 1;
+    const missing = headers.slice(sheet.getLastColumn());
+    sheet.getRange(1, startCol, 1, missing.length).setValues([missing]);
   }
   return sheet;
 }

@@ -15,6 +15,7 @@ import {
   ArrowDownLeft,
   ArrowUpDown,
   ArrowUpRight,
+  Banknote,
   CheckCircle2,
   Package,
   PackagePlus,
@@ -36,6 +37,7 @@ import {
   formatStockQuantity,
   isStockBajo,
 } from '../../src/utils/stock';
+import { formatMoney } from '../../src/utils/formatters';
 
 type FiltroStock = 'TODOS' | 'PESO' | 'UNIDAD' | 'BAJO';
 type OrdenStock = 'PRIORIDAD' | 'AZ';
@@ -267,7 +269,7 @@ export default function StockDashboardScreen() {
 
         {/* KPI Strip Sobria */}
         {isLoading ? (
-          <SkeletonKpiStrip count={4} isDesktop={isDesktop} />
+          <SkeletonKpiStrip count={5} isDesktop={isDesktop} />
         ) : (
         <View
           style={[
@@ -275,6 +277,38 @@ export default function StockDashboardScreen() {
             !isDesktop && { flexDirection: 'column' },
           ]}
         >
+          <View
+            style={[
+              styles.kpiCard,
+              {
+                backgroundColor: theme.surface,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <View style={styles.kpiHeader}>
+              <Text style={[styles.kpiLabel, { color: theme.textMuted }]}>
+                VENTAS REGISTRADAS
+              </Text>
+              <Banknote size={14} color={theme.primary} />
+            </View>
+            <Text
+              style={[
+                styles.kpiValue,
+                styles.tabularNums,
+                { color: theme.textPrimary },
+              ]}
+              numberOfLines={1}
+            >
+              {formatMoney(resumen?.totalVentasPYG || 0, 'PYG')}
+            </Text>
+            <Text
+              style={[styles.kpiMeta, styles.tabularNums, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              Hoy: {formatMoney(resumen?.ventasHoyPYG || 0, 'PYG')}
+            </Text>
+          </View>
           <View
             style={[
               styles.kpiCard,
@@ -392,8 +426,11 @@ export default function StockDashboardScreen() {
                   style={[styles.kpiMeta, { color: theme.textSecondary }]}
                   numberOfLines={1}
                 >
-                  {resumen.ultimaSalida.productoNombre} ·{' '}
-                  {resumen.ultimaSalida.fecha}
+                  {resumen.ultimaSalida.productoNombre}
+                  {resumen.ultimaSalida.montoVenta &&
+                  resumen.ultimaSalida.montoVenta > 0
+                    ? ` · ${formatMoney(resumen.ultimaSalida.montoVenta, 'PYG')}`
+                    : ` · ${resumen.ultimaSalida.fecha}`}
                 </Text>
               </>
             ) : (

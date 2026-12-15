@@ -37,6 +37,8 @@ export interface MovimientoStock {
   cantidadBase: number;
   /** Stock resultante luego del movimiento en unidad base */
   stockResultante: number;
+  /** Monto de venta en Guaraníes (opcional, para egresos/ventas) */
+  montoVenta?: number;
   nota?: string;
   anulado?: boolean;
 }
@@ -46,6 +48,8 @@ export interface ResumenStock {
   productosStockBajo: number;
   totalEntradas: number;
   totalSalidas: number;
+  totalVentasPYG?: number;
+  ventasHoyPYG?: number;
   ultimaEntrada?: MovimientoStock;
   ultimaSalida?: MovimientoStock;
 }
@@ -70,6 +74,7 @@ export interface RegistrarMovimientoStockInput {
   tipo: TipoMovimientoStock;
   cantidad: number;
   unidad: UnidadStock;
+  montoVenta?: number;
   nota?: string;
   fecha?: string;
   hora?: string;
@@ -79,6 +84,7 @@ export interface MovimientoStockLoteItemInput {
   productoId: string;
   cantidad: number;
   unidad: UnidadStock;
+  montoVenta?: number;
 }
 
 export interface RegistrarMovimientosStockLoteInput {

@@ -253,7 +253,8 @@ function crearProductoStockAtomico(payload) {
       stockInicialBase,
       stockInicialBase,
       'Stock inicial',
-      'FALSE'
+      'FALSE',
+      ''
     ]);
   }
 
@@ -305,6 +306,7 @@ function registrarMovimientoStockAtomico(payload) {
   const hora = payload.hora || formatHoraHHMM(now);
   const movId = 'SMOV-' + now.getTime();
   const productoNombre = String(producto[1]);
+  const montoVenta = tipoMov === 'SALIDA' ? Math.round(Number(payload.montoVenta) || 0) : 0;
 
   sheetProd.getRange(rowIndex, 5).setValue(nuevoStock);
   if (tipoMov === 'ENTRADA') {
@@ -325,7 +327,8 @@ function registrarMovimientoStockAtomico(payload) {
     cantidadBase,
     nuevoStock,
     payload.nota || '',
-    'FALSE'
+    'FALSE',
+    montoVenta > 0 ? montoVenta : ''
   ]);
 
   return {
@@ -339,6 +342,7 @@ function registrarMovimientoStockAtomico(payload) {
     unidad: unidad,
     cantidadBase: cantidadBase,
     stockResultante: nuevoStock,
+    montoVenta: montoVenta > 0 ? montoVenta : undefined,
     nota: payload.nota || ''
   };
 }
@@ -436,6 +440,7 @@ function registrarMovimientosStockLoteAtomico(payload) {
 
     prod.stockActual = nuevoStock;
     const movId = 'SMOV-' + baseTs + '-' + (idx + 1);
+    const montoVenta = tipoMov === 'SALIDA' ? Math.round(Number(item.montoVenta) || 0) : 0;
 
     resultados.push({
       id: movId,
@@ -448,6 +453,7 @@ function registrarMovimientosStockLoteAtomico(payload) {
       unidad: unidad,
       cantidadBase: cantidadBase,
       stockResultante: nuevoStock,
+      montoVenta: montoVenta > 0 ? montoVenta : undefined,
       nota: nota,
       rowIndex: prod.rowIndex
     });
@@ -474,7 +480,8 @@ function registrarMovimientosStockLoteAtomico(payload) {
       r.cantidadBase,
       r.stockResultante,
       r.nota,
-      'FALSE'
+      'FALSE',
+      r.montoVenta || ''
     ]);
   }
 
@@ -544,7 +551,8 @@ function editarProductoStockAtomico(payload) {
       absDelta,
       stockActual,
       'Ajuste manual de inventario',
-      'FALSE'
+      'FALSE',
+      ''
     ]);
   }
 

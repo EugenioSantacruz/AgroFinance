@@ -165,6 +165,16 @@ function buildResumen(
   const movsActivos = movimientos.filter((m) => !m.anulado);
   const entradas = movsActivos.filter((m) => m.tipo === 'ENTRADA');
   const salidas = movsActivos.filter((m) => m.tipo === 'SALIDA');
+  const hoy = getTodayDDMMYYYY();
+  const totalVentasPYG = salidas.reduce(
+    (sum, m) => sum + (Number(m.montoVenta) || 0),
+    0
+  );
+  const ventasHoyPYG = salidas.reduce(
+    (sum, m) =>
+      m.fecha === hoy ? sum + (Number(m.montoVenta) || 0) : sum,
+    0
+  );
   return {
     totalProductos: activos.length,
     productosStockBajo: activos.filter(
@@ -172,6 +182,8 @@ function buildResumen(
     ).length,
     totalEntradas: entradas.length,
     totalSalidas: salidas.length,
+    totalVentasPYG,
+    ventasHoyPYG,
     ultimaEntrada: entradas[0],
     ultimaSalida: salidas[0],
   };
@@ -335,6 +347,9 @@ export async function registrarMovimientoStock(
   const fecha = input.fecha || getTodayDDMMYYYY();
   const hora = input.hora || getCurrentTimeHHMM();
 
+  const montoVenta =
+    input.tipo === 'SALIDA' ? Math.round(Number(input.montoVenta) || 0) : 0;
+
   const nuevoMov: MovimientoStock = {
     id: `SMOV-${Date.now()}`,
     fecha,
@@ -346,6 +361,7 @@ export async function registrarMovimientoStock(
     unidad: input.unidad,
     cantidadBase,
     stockResultante: nuevoStock,
+    montoVenta: montoVenta > 0 ? montoVenta : undefined,
     nota: input.nota?.trim() || undefined,
     anulado: false,
   };
@@ -499,6 +515,9 @@ export async function registrarMovimientosStockLote(
       prod.ultimaSalidaUnidad = item.unidad;
     }
 
+    const montoVenta =
+      input.tipo === 'SALIDA' ? Math.round(Number(item.montoVenta) || 0) : 0;
+
     nuevosMovs.push({
       id: `SMOV-${baseTs}-${idx + 1}`,
       fecha,
@@ -510,6 +529,7 @@ export async function registrarMovimientosStockLote(
       unidad: item.unidad,
       cantidadBase: convertToBaseUnit(cantidad, item.unidad, prod.tipoMedida),
       stockResultante: nuevoStock,
+      montoVenta: montoVenta > 0 ? montoVenta : undefined,
       nota: input.nota?.trim() || undefined,
       anulado: false,
     });
