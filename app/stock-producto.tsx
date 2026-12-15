@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -21,7 +20,7 @@ import {
   Scale,
   Trash2,
 } from 'lucide-react-native';
-import { HamsterLoader, SkeletonForm } from '../src/components/ui';
+import { ConfirmModal, HamsterLoader, SkeletonForm } from '../src/components/ui';
 import { RADIUS, SPACING } from '../src/constants/theme';
 import { useTheme } from '../src/context/ThemeContext';
 import { useBreakpoint } from '../src/hooks/useBreakpoint';
@@ -72,6 +71,7 @@ export default function StockProductoScreen() {
   const [errorMsg, setErrorMsg] = useState('');
   const [creadosSesion, setCreadosSesion] = useState<ProductoStock[]>([]);
   const [ultimoGuardadoMsg, setUltimoGuardadoMsg] = useState('');
+  const [confirmEliminarVisible, setConfirmEliminarVisible] = useState(false);
 
   useEffect(() => {
     if (productoEditando) {
@@ -179,26 +179,24 @@ export default function StockProductoScreen() {
 
   const confirmarArchivar = () => {
     if (!params.productoId || !productoEditando) return;
-    const ejecutar = () => {
-      editarMutation.mutate(
-        { productoId: params.productoId!, activo: false },
-        {
-          onSuccess: () => volverAlStock(),
-          onError: (err) =>
-            setErrorMsg(err instanceof Error ? err.message : String(err)),
-        }
-      );
-    };
+    setConfirmEliminarVisible(true);
+  };
 
-    const msg = `¿Eliminar "${productoEditando.nombre}" del inventario?`;
-    if (Platform.OS === 'web') {
-      if (window.confirm(msg)) ejecutar();
-    } else {
-      Alert.alert('Eliminar producto', msg, [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Eliminar', style: 'destructive', onPress: ejecutar },
-      ]);
-    }
+  const ejecutarArchivar = () => {
+    if (!params.productoId) return;
+    editarMutation.mutate(
+      { productoId: params.productoId, activo: false },
+      {
+        onSuccess: () => {
+          setConfirmEliminarVisible(false);
+          volverAlStock();
+        },
+        onError: (err) => {
+          setConfirmEliminarVisible(false);
+          setErrorMsg(err instanceof Error ? err.message : String(err));
+        },
+      }
+    );
   };
 
   const isPending = crearMutation.isPending || editarMutation.isPending;
@@ -638,6 +636,20 @@ export default function StockProductoScreen() {
           }
         />
       )}
+      <ConfirmModal
+        visible={confirmEliminarVisible}
+        title="Eliminar producto"
+        message={
+          productoEditando
+            ? `¿Eliminar "${productoEditando.nombre}" del inventario?`
+            : ''
+        }
+        tone="danger"
+        confirmLabel="Eliminar"
+        loading={editarMutation.isPending}
+        onConfirm={ejecutarArchivar}
+        onCancel={() => setConfirmEliminarVisible(false)}
+      />
     </View>
   );
 }

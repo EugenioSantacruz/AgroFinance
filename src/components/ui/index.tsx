@@ -11,6 +11,7 @@ import {
 import { ChevronRight } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { AmbitoFiltro, AmbitoFinanciero, CurrencyCode } from '../../types/domain';
+import { ConfirmModal } from './ConfirmModal';
 import { IconBadge } from './IconBadge';
 import { Money } from './Money';
 import { formatNumberPY } from '../../utils/formatters';
@@ -27,6 +28,7 @@ import {
 } from './Skeleton';
 
 export {
+  ConfirmModal,
   IconBadge,
   Money,
   SyncStatus,

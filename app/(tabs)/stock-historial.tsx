@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   RefreshControl,
   ScrollView,
@@ -20,7 +19,11 @@ import {
   Search,
   Trash2,
 } from 'lucide-react-native';
-import { SkeletonTable, SyncStatus } from '../../src/components/ui';
+import {
+  ConfirmModal,
+  SkeletonTable,
+  SyncStatus,
+} from '../../src/components/ui';
 import { RADIUS, SPACING } from '../../src/constants/theme';
 import { useTheme } from '../../src/context/ThemeContext';
 import { useBreakpoint } from '../../src/hooks/useBreakpoint';
@@ -61,6 +64,9 @@ export default function StockHistorialScreen() {
   const [tipoFiltro, setTipoFiltro] = useState<FiltroTipo>('TODOS');
   const [fechaFiltro, setFechaFiltro] = useState<FiltroFecha>('TODOS');
   const [busqueda, setBusqueda] = useState('');
+  const [movPendienteAnular, setMovPendienteAnular] =
+    useState<MovimientoStock | null>(null);
+  const [errorModalMsg, setErrorModalMsg] = useState<string | null>(null);
 
   const productosMap = useMemo(() => {
     const map = new Map<string, 'UNIDAD' | 'PESO'>();
@@ -95,36 +101,24 @@ export default function StockHistorialScreen() {
   }, [data?.movimientos, tipoFiltro, fechaFiltro, busqueda]);
 
   const confirmarAnulacion = (mov: MovimientoStock) => {
-    const ejecutar = () => {
-      anularMutation.mutate(
-        { movimientoId: mov.id },
-        {
-          onError: (err) => {
-            const msg = err instanceof Error ? err.message : String(err);
-            if (Platform.OS === 'web') {
-              window.alert(msg);
-            } else {
-              Alert.alert('No se pudo anular', msg);
-            }
-          },
-        }
-      );
-    };
+    setMovPendienteAnular(mov);
+  };
 
-    const tipoTexto = mov.tipo === 'ENTRADA' ? 'ingreso' : 'egreso';
-    const mensaje = `¿Anular ${tipoTexto} de ${formatMovementQuantity(
-      mov.cantidad,
-      mov.unidad
-    )} en "${mov.productoNombre}"? Se revertirá el saldo en inventario.`;
-
-    if (Platform.OS === 'web') {
-      if (window.confirm(mensaje)) ejecutar();
-    } else {
-      Alert.alert('Anular movimiento', mensaje, [
-        { text: 'Cancelar', style: 'cancel' },
-        { text: 'Anular', style: 'destructive', onPress: ejecutar },
-      ]);
-    }
+  const ejecutarAnulacionConfirmada = () => {
+    if (!movPendienteAnular) return;
+    anularMutation.mutate(
+      { movimientoId: movPendienteAnular.id },
+      {
+        onSuccess: () => {
+          setMovPendienteAnular(null);
+        },
+        onError: (err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          setMovPendienteAnular(null);
+          setErrorModalMsg(msg);
+        },
+      }
+    );
   };
 
   return (
@@ -675,6 +669,36 @@ export default function StockHistorialScreen() {
           </View>
         )}
       </ScrollView>
+
+      <ConfirmModal
+        visible={Boolean(movPendienteAnular)}
+        title="Anular movimiento"
+        message={
+          movPendienteAnular
+            ? `¿Anular ${
+                movPendienteAnular.tipo === 'ENTRADA' ? 'ingreso' : 'egreso'
+              } de ${formatMovementQuantity(
+                movPendienteAnular.cantidad,
+                movPendienteAnular.unidad
+              )} en "${
+                movPendienteAnular.productoNombre
+              }"? Se revertirá el saldo en inventario.`
+            : ''
+        }
+        tone="danger"
+        confirmLabel="Anular movimiento"
+        loading={anularMutation.isPending}
+        onConfirm={ejecutarAnulacionConfirmada}
+        onCancel={() => setMovPendienteAnular(null)}
+      />
+
+      <ConfirmModal
+        visible={Boolean(errorModalMsg)}
+        title="No se pudo anular"
+        message={errorModalMsg || ''}
+        tone="danger"
+        onCancel={() => setErrorModalMsg(null)}
+      />
     </View>
   );
 }
